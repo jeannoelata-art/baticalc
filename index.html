@@ -2839,7 +2839,7 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     '<button type="button" class="btn" data-m="s" style="font-size:19px;padding:18px;background:#16a34a;box-shadow:0 3px 0 #166534">📑 Je veux un devis à partir d\'un plan<br><small style="color:#fff;font-weight:normal">Je téléverse un plan, BatiCalc fait les plans manquants, puis le devis complet</small></button>';
   document.body.appendChild(ov);
   var cb = document.createElement("button");
-  cb.type = "button"; cb.id = "chg-mode"; cb.className = "sup"; cb.style.cssText = "margin-top:8px;background:#fff;color:#0f4c9c;border-color:#fff";
+  cb.type = "button"; cb.id = "chg-mode"; cb.className = "sup"; cb.style.cssText = "display:block;width:100%;margin-top:10px;padding:12px 14px;font-size:16px;font-weight:bold;background:#facc15;color:#1f2937;border:2px solid #fff;border-radius:10px";
   document.querySelector("header").appendChild(cb);
   function appliquer(m) {
     tb.style.display = m === "p" ? "" : "none";
@@ -2906,6 +2906,7 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   function inp(id, lab, val, ph) { return '<label for="' + id + '">' + lab + '</label><input id="' + id + '" type="text" value="' + (val || "") + '"' + (ph ? ' placeholder="' + ph + '"' : "") + ">"; }
   function sel(id, lab, o) { return '<label for="' + id + '">' + lab + '</label><select id="' + id + '">' + o.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + "</option>"; }).join("") + "</select>"; }
 
+  var SIDE = [["h", "Devant (haut du plan)"], ["b", "Derrière (bas du plan)"], ["g", "Gauche"], ["d", "Droite"]];
   var html = '<h2>📑 Plans</h2><p class="aide">À partir d\'un plan (fondation, distribution ou coffrage), obtenez les trois plans en PDF. Le ferraillage n\'est pas inclus : il demande un dimensionnement.</p>' +
     '<h3>1. Votre plan de départ</h3><label for="pl-file">Image ou PDF du plan</label><input id="pl-file" type="file" accept="image/*,application/pdf"><div id="pl-prev"></div>' +
     '<p class="note">Le plan téléversé reste affiché pour vous aider à répondre aux questions. L\'outil ne le lit pas encore tout seul : vous donnez les mesures ci-dessous.</p>' +
@@ -2922,7 +2923,20 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     sel("pl-toit", "Toiture", [["c", "Charpente avec toiture"], ["t", "Toiture-terrasse"]]) + sel("pl-cov", "Couverture (si charpente)", [["tole", "Tôle"], ["tuile", "Tuile"]]) +
     '<h3>3. Les pièces</h3><p class="aide">Les pièces (salon, cuisine, couloir, chambres, douches) sont réparties automatiquement de façon logique : zone jour devant, couloir au centre, zone nuit au fond.</p>' +
     '<h3>4. Sur les plans</h3>' + inp("pl-tech", "Nom du technicien", "") + '<label><input type="checkbox" id="pl-show" checked> Afficher le nom du technicien sur les plans</label>' +
-    '<button type="button" class="btn" id="pl-go">Générer les 3 plans</button><p class="note" id="pl-msg"></p><div id="pl-out"></div>' +
+    '<button type="button" class="btn" id="pl-go">Générer les 3 plans</button>' +
+    '<h3>Forme libre : L, T, U ou contour libre</h3><p class="aide">Pour un bâtiment de forme non rectangulaire. Les pièces sont réparties automatiquement.</p>' +
+    sel("pl-fm", "Forme du bâtiment", [["r", "Rectangle"], ["l", "En L"], ["t", "En T"], ["u", "En U"], ["p", "Contour libre (points)"]]) +
+    inp("pl-fw", "Largeur totale (m)", "12") + inp("pl-fd", "Profondeur totale (m)", "10") + inp("pl-fn", "Taille du décroché (m)", "4") +
+    '<label for="pl-fp">Contour libre : points x,y en mètres, dans l ordre, séparés par des espaces</label><textarea id="pl-fp" rows="3" placeholder="0,0 12,0 12,8 0,8"></textarea>' +
+    sel("pl-nch", "Nombre de chambres", [[1, "1 chambre"], [2, "2 chambres"], [3, "3 chambres"], [4, "4 chambres"], [5, "5 chambres"], [6, "6 chambres"], [7, "7 chambres"], [8, "8 chambres"]]) +
+    '<p class="aide">Une chambre principale, les autres sont intermédiaires.</p>' +
+    sel("pl-dp", "Douche dans la chambre principale ?", [["1", "Oui"], ["0", "Non"]]) + inp("pl-di", "Chambres intermédiaires avec douche (nombre)", "0") +
+    sel("pl-dc", "Douche commune, hors des chambres ?", [["1", "Oui"], ["0", "Non"]]) +
+    sel("pl-vf", "Véranda (rez-de-chaussée, posée au sol)", [["0", "Aucune"], ["r", "Rectangle"], ["d", "Demi-cercle"]]) + sel("pl-vs", "Côté de la véranda", SIDE) + inp("pl-vw", "Véranda : largeur (m)", "5") + inp("pl-vd", "Véranda : profondeur (m)", "2.5") +
+    sel("pl-bf", "Balcon (à l étage, en saillie)", [["0", "Aucun"], ["c", "Carré"], ["r", "Rectangle"], ["d", "Demi-cercle"]]) + sel("pl-bs", "Côté du balcon", SIDE) + inp("pl-bw", "Balcon : largeur (m)", "4") + inp("pl-bd", "Balcon : profondeur (m)", "1.2") +
+    inp("pl-dmax", "Distance maximale entre poteaux (m)", "4") +
+    '<button type="button" class="btn bleu" id="pl-lib">Générer les plans (forme libre)</button>' +
+    '<p class="note" id="pl-msg"></p><div id="pl-out"></div>' +
     '<button type="button" class="btn bleu" id="pl-pdf" style="display:none">Exporter en PDF</button>' +
     '<button type="button" class="btn" id="pl-dv" style="display:none;background:#16a34a;box-shadow:0 3px 0 #166534">Faire mon devis à partir de ces plans</button>' +
     '<p class="note">Plans schématiques établis à partir des mesures données, entre axes. Ils doivent être vérifiés et validés par un professionnel avant tout chantier.</p>';
@@ -3054,16 +3068,255 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (W * s + 2 * m).toFixed(0) + " " + (cy0 + 96).toFixed(0) + '" font-family="Arial,sans-serif" style="width:100%;background:#fff;border:1px solid #bcd0f2;border-radius:8px;margin:8px 0">' + g + body + cart + "</svg>";
   }
 
-  var SV = [], LAST = null;
+  var SV = [], LAST = null, LIBRE = null;
   $("pl-go").addEventListener("click", function () {
     var d = dims(), msg = $("pl-msg");
     if (!d.X.length || !d.Y.length) { msg.textContent = "Donnez les portées entre axes dans les deux sens."; return; }
     var o = { X: d.X, Y: d.Y, nom: $("pl-nom").value.trim(), niv: Math.round(num("pl-niv", 1)), fond: $("pl-fond").value, sem: num("pl-sem", 1), ps: num("pl-ps", 20), pb: num("pl-pb", 20), ph: num("pl-ph", 30), dal: $("pl-dal").value, me: num("pl-me", 15), mi: num("pl-mi", 12), tech: $("pl-show").checked ? $("pl-tech").value.trim() : "" };
     o.nm = names(d.Y.length, d.X.length);
-    LAST = o; SV = [build("f", o), build("d", o), build("c", o)];
+    LAST = o; LIBRE = null; SV = [build("f", o), build("d", o), build("c", o)];
     $("pl-out").innerHTML = SV.join(""); $("pl-pdf").style.display = "block"; $("pl-dv").style.display = "block"; msg.textContent = "Plans prêts : fondation, distribution, coffrage.";
   });
+  function poteaux(ex, dmax) {
+    var k = ex.k || 1, W = [], P = [], A = [], warn = [], tol = 0.4, i, st = dmax * 0.875;
+    for (i = 0; i < ex.o.length; i++) { var a = ex.o[i], b = ex.o[(i + 1) % ex.o.length]; W.push([a[0] * k, a[1] * k, b[0] * k, b[1] * k, 1]); }
+    ex.i.forEach(function (s) { W.push([s[0] * k, s[1] * k, s[2] * k, s[3] * k, 0]); });
+    function add(x, y, v) { var j; for (j = 0; j < P.length; j++) { if (Math.hypot(P[j].x - x, P[j].y - y) < tol) { P[j].v = P[j].v || v; return; } } P.push({ x: x, y: y, v: v }); }
+    W.forEach(function (w) { add(w[0], w[1], w[4]); add(w[2], w[3], w[4]); });
+    W.forEach(function (w) {
+      var dx = w[2] - w[0], dy = w[3] - w[1], L = Math.hypot(dx, dy), on = [];
+      P.forEach(function (p) { var t = ((p.x - w[0]) * dx + (p.y - w[1]) * dy) / (L * L); if (t < -0.01 || t > 1.01) { return; } if (Math.abs((p.x - w[0]) * dy - (p.y - w[1]) * dx) / L <= tol) { on.push([t, p]); if (w[4]) { p.v = 1; } } });
+      on.sort(function (u, v) { return u[0] - v[0]; });
+      for (var j = 0; j + 1 < on.length; j++) { var p1 = on[j][1], p2 = on[j + 1][1], d = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        if (d > dmax) { var n = Math.ceil(d / st), q; for (q = 1; q < n; q++) { add(p1.x + (p2.x - p1.x) * q / n, p1.y + (p2.y - p1.y) * q / n, 0); } } }
+    });
+    P.forEach(function (p) { p.t = "p"; if (!p.v) { ex.r.forEach(function (r) { if (r[3] && Math.hypot(p.x - r[1] * k, p.y - r[2] * k) < r[3] * k) { p.t = "x"; } }); } });
+    (ex.a || []).forEach(function (a) {
+      var dx = a.x2 - a.x1, dy = a.y2 - a.y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, nx = -uy * a.s, ny = ux * a.s, poly = [], q, r = L / 2;
+      if (a.f === "demi") { var cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2; for (q = 0; q <= 24; q++) { var t = Math.PI * q / 24; poly.push([cx - ux * r * Math.cos(t) + nx * r * Math.sin(t), cy - uy * r * Math.cos(t) + ny * r * Math.sin(t)]); } }
+      else { poly = [[a.x1, a.y1], [a.x1 + nx * a.d, a.y1 + ny * a.d], [a.x2 + nx * a.d, a.y2 + ny * a.d], [a.x2, a.y2]]; }
+      var proj = a.f === "demi" ? r : a.d;
+      if (a.t === "balcon" && proj > 1.5) { warn.push("Balcon en saillie de " + (Math.round(proj * 10) / 10) + " m : au-delà de 1,5 m, prévoir des poteaux ou une étude."); }
+      if (a.t === "veranda") {
+        if (a.f === "demi") { var nn = Math.max(2, Math.ceil(Math.PI * r / st)); for (q = 0; q <= nn; q++) { var pp = poly[Math.round(q * 24 / nn)]; add(pp[0], pp[1], 1); } }
+        else { for (q = 0; q < 3; q++) { var u1 = poly[q], u2 = poly[q + 1], m2 = Math.max(1, Math.ceil(Math.hypot(u2[0] - u1[0], u2[1] - u1[1]) / st)), z; for (z = 0; z <= m2; z++) { add(u1[0] + (u2[0] - u1[0]) * z / m2, u1[1] + (u2[1] - u1[1]) * z / m2, 1); } } }
+      }
+      A.push({ t: a.t, f: a.f, poly: poly });
+    });
+    P.forEach(function (p) { if (!p.t) { p.t = "p"; } });
+    return { W: W, P: P, A: A, warn: warn };
+  }
+  function ouvertures(ex, W) {
+    var k = ex.k || 1, out = [], ent = false;
+    function near(px, py, ext) { var best = null; W.forEach(function (w) { if (!!w[4] !== ext) { return; } var dx = w[2] - w[0], dy = w[3] - w[1], L = Math.hypot(dx, dy), t = Math.max(0, Math.min(1, ((px - w[0]) * dx + (py - w[1]) * dy) / (L * L))), x = w[0] + dx * t, y = w[1] + dy * t, d = Math.hypot(px - x, py - y); if (L > 1.2 && (!best || d < best.d)) { best = { d: d, x: x, y: y, ux: dx / L, uy: dy / L, e: ext, px: px, py: py }; } }); return best; }
+    function free(c) { return !out.some(function (o) { return Math.hypot(o.x - c.x, o.y - c.y) < 0.9; }); }
+    ex.r.forEach(function (r) {
+      var nm = r[0], px = r[1] * k, py = r[2] * k, wc = /wc|toil|douche/i.test(nm), circ = /hall|couloir|escalier|v[ée]randa/i.test(nm), c;
+      if (circ) { return; }
+      c = near(px, py, true); if (c && c.d < (wc ? 3 : 5) && free(c)) { c.w = wc ? 0.6 : 1.2; c.t = "f"; out.push(c); }
+      if (!ent && /salon|s[ée]jour/i.test(nm)) { c = near(px, py, true); if (c) { c = { d: c.d, x: c.x, y: c.y, ux: c.ux, uy: c.uy, px: px, py: py, w: 0.9, t: "e" }; out = out.filter(function (o) { return Math.hypot(o.x - c.x, o.y - c.y) > 0.9; }); out.push(c); ent = true; } }
+      else { c = near(px, py, false); if (c && c.d < 4 && free(c)) { c.w = 0.9; c.t = "p"; out.push(c); } }
+    });
+    return out;
+  }
+  function svgLibre(kind, ex, R, o) {
+    var k = ex.k || 1, W = R.W, P = R.P, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, m = 50, g = "", n = 0;
+    function bd(x, y) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    W.forEach(function (w) { bd(w[0], w[1]); bd(w[2], w[3]); }); R.A.forEach(function (a) { a.poly.forEach(function (p) { bd(p[0], p[1]); }); });
+    var s = 520 / Math.max(x1 - x0, y1 - y0), Wd = (x1 - x0) * s, Hd = (y1 - y0) * s;
+    function X(v) { return (m + (v - x0) * s).toFixed(1); } function Y(v) { return (m + (v - y0) * s).toFixed(1); }
+    function line(w, th, st) { return '<line x1="' + X(w[0]) + '" y1="' + Y(w[1]) + '" x2="' + X(w[2]) + '" y2="' + Y(w[3]) + '" stroke-width="' + (th * s).toFixed(1) + '" ' + st + "/>"; }
+    function pol(poly, th, st, fill) { return '<path d="M' + poly.map(function (p) { return X(p[0]) + " " + Y(p[1]); }).join(" L") + '" fill="' + (fill || "none") + '" stroke-width="' + (th * s).toFixed(1) + '" ' + st + "/>"; }
+    function sq(p, c, st) { return '<rect x="' + (+X(p.x) - c * s / 2).toFixed(1) + '" y="' + (+Y(p.y) - c * s / 2).toFixed(1) + '" width="' + (c * s).toFixed(1) + '" height="' + (c * s).toFixed(1) + '" ' + st + "/>"; }
+    function tx(x, y, t, z, b, a) { return '<text x="' + x + '" y="' + y + '" font-size="' + (z || 11) + '" text-anchor="' + (a || "middle") + '"' + (b ? ' font-weight="bold"' : "") + ' fill="#111">' + t + "</text>"; }
+    function cen(poly) { var sx = 0, sy = 0; poly.forEach(function (p) { sx += p[0]; sy += p[1]; }); return [sx / poly.length, sy / poly.length]; }
+    var titre, leg, ps = o.ps / 100, pb = o.pb / 100;
+    if (kind === "d") {
+      titre = "PLAN DE DISTRIBUTION";
+      R.A.forEach(function (a) { var c = cen(a.poly); g += pol(a.poly, a.t === "veranda" ? 0.1 : 0.05, 'stroke="#111"' + (a.t === "balcon" ? ' stroke-dasharray="6 4"' : ""), a.t === "veranda" ? "rgba(120,190,120,.25)" : "none") + tx(X(c[0]), Y(c[1]), a.t === "veranda" ? "Véranda" : "Balcon (étage)", 10, 1); });
+      W.forEach(function (w) { g += line(w, w[4] ? 0.15 : 0.12, 'stroke="#111" stroke-linecap="square"'); });
+      ouvertures(ex, W).forEach(function (q) {
+        var h = q.w / 2, ax = q.x - q.ux * h, ay = q.y - q.uy * h, bx = q.x + q.ux * h, by = q.y + q.uy * h, th = q.e === false ? 0.12 : 0.15;
+        g += line([ax, ay, bx, by], th + 0.06, 'stroke="#fff"');
+        if (q.t === "f") { g += line([ax, ay, bx, by], 0.04, 'stroke="#1a73e8"'); }
+        else { var nx = -q.uy, ny = q.ux; if ((q.px - q.x) * nx + (q.py - q.y) * ny < 0) { nx = -nx; ny = -ny; } g += line([bx, by, bx + nx * q.w, by + ny * q.w], 0.04, 'stroke="#555"'); if (q.t === "e") { g += tx(X(q.x), (+Y(q.y) - 8).toFixed(1), "Entrée", 9, 1); } }
+      });
+      ex.r.forEach(function (r) { g += tx(X(r[1] * k), Y(r[2] * k), r[0] === "Chambre principale" ? "Ch. principale" : r[0], 11, 1); });
+      leg = "Murs extérieurs 15 cm, cloisons 12 cm · portes et fenêtres indicatives";
+    } else if (kind === "f") {
+      titre = "PLAN DE FONDATION";
+      W.forEach(function (w) { g += line(w, o.fond === "l" ? o.sem : 0.2, 'stroke="#c9c9c9" stroke-linecap="butt"'); });
+      R.A.forEach(function (a) { if (a.t === "veranda") { g += pol(a.poly, o.fond === "l" ? o.sem : 0.2, 'stroke="#c9c9c9"'); } });
+      W.forEach(function (w) { g += line(w, 0.03, 'stroke="#555" stroke-dasharray="4 3"'); });
+      P.forEach(function (p) { if (p.t === "p") { n++; if (o.fond !== "l") { g += sq(p, o.sem, 'fill="none" stroke="#111" stroke-dasharray="5 3"') + tx((+X(p.x) + o.sem * s / 2 + 2).toFixed(1), (+Y(p.y) - o.sem * s / 2 - 2).toFixed(1), "S" + n, 9, 0, "start"); } g += sq(p, ps, 'fill="#111"'); } });
+      leg = (o.fond === "l" ? "Semelles filantes " + f1(o.sem) + " m" : "Semelles isolées " + f1(o.sem) + "×" + f1(o.sem) + " m, longrines 20 cm") + " · " + n + " poteaux " + o.ps + "×" + o.ps + " cm";
+    } else {
+      titre = "PLAN DE COFFRAGE";
+      W.forEach(function (w) { g += line(w, pb, 'stroke="rgba(15,76,156,.3)"'); g += line(w, 0.02, 'stroke="#0f4c9c"'); });
+      R.A.forEach(function (a) { if (a.t === "veranda") { g += pol(a.poly, pb, 'stroke="rgba(15,76,156,.3)"') + pol(a.poly, 0.02, 'stroke="#0f4c9c"'); } else { var c = cen(a.poly); g += pol(a.poly, 0.03, 'stroke="#0f4c9c" stroke-dasharray="6 4"', "rgba(15,76,156,.08)") + tx(X(c[0]), Y(c[1]), "Balcon en saillie", 9, 1); } });
+      P.forEach(function (p) { if (p.t === "p") { n++; g += sq(p, ps, 'fill="#111"'); } else { g += '<circle cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="5" fill="none" stroke="#c0392b" stroke-width="1.5"/>'; } });
+      leg = "Poutres " + o.pb + "×" + o.ph + " cm · " + n + " poteaux " + o.ps + "×" + o.ps + " cm · cercle rouge : poutres croisées (WC)";
+    }
+    if (o.lvl) { titre += " — " + o.lvl; }
+    var cy = m + Hd + 30, d = new Date(), ds = d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear();
+    var cart = '<rect x="' + m + '" y="' + cy.toFixed(0) + '" width="' + Math.max(Wd, 300).toFixed(0) + '" height="76" fill="#fff" stroke="#111" stroke-width="1.5"/>' + tx(m + 8, cy + 20, titre, 14, 1, "start") + tx(m + 8, cy + 38, "Projet : " + (o.nom || ex.nm || "sans nom"), 11, 0, "start") + tx(m + 8, cy + 54, leg, 10, 0, "start") + tx(m + 8, cy + 70, "Date : " + ds + (o.tech ? " · Dessiné par : " + o.tech : "") + " · Plan à vérifier", 10, 0, "start");
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (Math.max(Wd, 300) + 2 * m).toFixed(0) + " " + (cy + 96).toFixed(0) + '" font-family="Arial,sans-serif" style="width:100%;background:#fff;border:1px solid #bcd0f2;border-radius:8px;margin:8px 0">' + g + cart + "</svg>";
+  }
+  function pip(x, y, poly) { var c = false, i, j; for (i = 0, j = poly.length - 1; i < poly.length; j = i++) { var a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) { c = !c; } } return c; }
+  function dseg(px, py, a, b) { var dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l2)) : 0; return Math.hypot(px - a[0] - dx * t, py - a[1] - dy * t); }
+  function dbd(px, py, poly) { var m = 1e9, i; for (i = 0; i < poly.length; i++) { m = Math.min(m, dseg(px, py, poly[i], poly[(i + 1) % poly.length])); } return m; }
+  function clip(a, b, poly) {
+    var ts = [0, 1], r = [b[0] - a[0], b[1] - a[1]], out = [], i;
+    for (i = 0; i < poly.length; i++) { var c = poly[i], d = poly[(i + 1) % poly.length], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0]; if (Math.abs(den) < 1e-9) { continue; }
+      var t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den; if (u >= 0 && u <= 1 && t > 0 && t < 1) { ts.push(t); } }
+    ts.sort(function (p, q) { return p - q; });
+    for (i = 0; i + 1 < ts.length; i++) { if (ts[i + 1] - ts[i] < 1e-6) { continue; } var tm = (ts[i] + ts[i + 1]) / 2, mx = a[0] + r[0] * tm, my = a[1] + r[1] * tm;
+      if (pip(mx, my, poly) && dbd(mx, my, poly) > 0.05) { out.push([a[0] + r[0] * ts[i], a[1] + r[1] * ts[i], a[0] + r[0] * ts[i + 1], a[1] + r[1] * ts[i + 1]]); } }
+    return out;
+  }
+  function brk(vals, lo, hi, maxg) {
+    var v = vals.slice().sort(function (p, q) { return p - q; }), out = [lo], res, i;
+    v.forEach(function (x) { if (x - out[out.length - 1] >= 1.5 && hi - x >= 1.5) { out.push(x); } });
+    out.push(hi); res = [out[0]];
+    for (i = 1; i < out.length; i++) { var a = res[res.length - 1], b = out[i], n = Math.max(1, Math.ceil((b - a) / maxg - 1e-9)), q; for (q = 1; q <= n; q++) { res.push(a + (b - a) * q / n); } }
+    return res;
+  }
+  function distribuer(poly, pg) {
+    var vx = poly.map(function (p) { return p[0]; }), vy = poly.map(function (p) { return p[1]; }), xl = Math.min.apply(null, vx), xh = Math.max.apply(null, vx), yl = Math.min.apply(null, vy), yh = Math.max.apply(null, vy);
+    var warn = [], n = pg.n, maxg = 4.2, att, xs, ys, nr, nc, al, cor, jour, nuit, i, j, G;
+    for (att = 0; att < 8; att++) {
+      xs = brk(vx, xl, xh, maxg); ys = brk(vy, yl, yh, maxg); nr = ys.length - 1; nc = xs.length - 1; al = [];
+      for (i = 0; i < nr; i++) { al.push([]); for (j = 0; j < nc; j++) { al[i].push(pip((xs[j] + xs[j + 1]) / 2, (ys[i] + ys[i + 1]) / 2, poly)); } }
+      cor = []; jour = []; nuit = [];
+      var jc = 0, bd = 1e9; for (j = 0; j < nc; j++) { var dd = Math.abs((xs[j] + xs[j + 1]) / 2 - (xl + xh) / 2); if (dd < bd) { bd = dd; jc = j; } }
+      var F = -1; for (i = 0; i < nr && F < 0; i++) { for (j = 0; j < nc; j++) { if (al[i][j]) { F = i; break; } } }
+      for (i = 0; i < nr; i++) { for (j = 0; j < nc; j++) { if (!al[i][j]) { continue; }
+        if (nr >= 3 && j === jc && i >= 1 && i <= nr - 2) { cor.push([i, j]); } else if (nr === 1 ? j < Math.max(1, Math.round(nc * 0.4)) : i === F) { jour.push([i, j]); } else { nuit.push([i, j]); } } }
+      nuit.sort(function (p, q) { return p[0] !== q[0] ? p[0] - q[0] : (p[0] % 2 === 0 ? p[1] - q[1] : q[1] - p[1]); });
+      if (nuit.length >= n) { break; } maxg *= 0.8;
+    }
+    if (nuit.length < n) { warn.push("Terrain trop petit pour " + n + " chambres : " + nuit.length + " prévues."); n = nuit.length; }
+    var nm = []; for (i = 0; i < nr; i++) { nm.push([]); for (j = 0; j < nc; j++) { nm[i].push(""); } }
+    cor.forEach(function (c) { nm[c[0]][c[1]] = "Couloir"; });
+    jour.sort(function (p, q) { return p[1] - q[1]; });
+    jour.forEach(function (c, q) { nm[c[0]][c[1]] = jour.length === 1 ? "Salon / cuisine" : (q < Math.ceil(jour.length * 0.6) ? "Salon" : "Cuisine"); });
+    var g, taken = {};
+    function key(c) { return c[0] + "," + c[1]; }
+    function adj(p, q) { return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) === 1; }
+    G = [];
+    for (g = 0; g < n; g++) {
+      var sz = Math.floor(nuit.length / n) + (g < nuit.length % n ? 1 : 0), cells = [], seed = nuit.find(function (c) { return !taken[key(c)]; });
+      if (!seed) { continue; }
+      cells.push(seed); taken[key(seed)] = 1;
+      while (cells.length < sz) { var nx = nuit.find(function (c) { return !taken[key(c)] && cells.some(function (d) { return adj(c, d); }); }); if (!nx) { break; } cells.push(nx); taken[key(nx)] = 1; }
+      G.push(cells);
+    }
+    for (var rep2 = 0; rep2 < 3; rep2++) { nuit.forEach(function (c) { if (taken[key(c)]) { return; } var gi = -1; G.forEach(function (cs, q) { if (gi < 0 && cs.some(function (d) { return adj(c, d); })) { gi = q; } }); if (gi >= 0) { G[gi].push(c); taken[key(c)] = 1; } }); }
+    n = G.length;
+    G.forEach(function (cells, g2) { cells.forEach(function (c) { nm[c[0]][c[1]] = g2 === 0 ? "Chambre principale" : "Chambre " + (g2 + 1); }); });
+    nuit.forEach(function (c) { if (!taken[key(c)]) { nm[c[0]][c[1]] = "Chambre"; } });
+    var walls = [], rooms = [];
+    for (i = 1; i < nr; i++) { for (j = 0; j < nc; j++) { if (al[i - 1][j] && al[i][j] && nm[i - 1][j] !== nm[i][j]) { clip([xs[j], ys[i]], [xs[j + 1], ys[i]], poly).forEach(function (s) { walls.push(s); }); } } }
+    for (i = 0; i < nr; i++) { for (j = 1; j < nc; j++) { if (al[i][j - 1] && al[i][j] && nm[i][j - 1] !== nm[i][j]) { clip([xs[j], ys[i]], [xs[j], ys[i + 1]], poly).forEach(function (s) { walls.push(s); }); } } }
+    var seen = {};
+    for (i = 0; i < nr; i++) { for (j = 0; j < nc; j++) { if (!al[i][j] || seen[i + "," + j]) { continue; }
+      var comp = [], st = [[i, j]]; seen[i + "," + j] = 1;
+      while (st.length) { var c = st.pop(); comp.push(c); [[c[0] + 1, c[1]], [c[0] - 1, c[1]], [c[0], c[1] + 1], [c[0], c[1] - 1]].forEach(function (q) { if (q[0] >= 0 && q[0] < nr && q[1] >= 0 && q[1] < nc && al[q[0]][q[1]] && !seen[q[0] + "," + q[1]] && nm[q[0]][q[1]] === nm[i][j]) { seen[q[0] + "," + q[1]] = 1; st.push(q); } }); }
+      var mx = 0, my = 0; comp.forEach(function (c) { mx += (xs[c[1]] + xs[c[1] + 1]) / 2; my += (ys[c[0]] + ys[c[0] + 1]) / 2; }); mx /= comp.length; my /= comp.length;
+      var best = comp[0], bdd = 1e9; comp.forEach(function (c) { var d2 = Math.hypot((xs[c[1]] + xs[c[1] + 1]) / 2 - mx, (ys[c[0]] + ys[c[0] + 1]) / 2 - my); if (d2 < bdd) { bdd = d2; best = c; } });
+      rooms.push([nm[i][j], (xs[best[1]] + xs[best[1] + 1]) / 2, (ys[best[0]] + ys[best[0] + 1]) / 2, 0]); } }
+    var used = {}, nd = 0;
+    function wallAt(i2, j2, i, j) { return i2 < 0 || i2 >= nr || j2 < 0 || j2 >= nc || !al[i2][j2] || nm[i2][j2] !== nm[i][j]; }
+    function carve(cell, tx, ty) {
+      var i3 = cell[0], j3 = cell[1], cs = [[xs[j3], ys[i3], 1, 1, i3 - 1, j3 - 1], [xs[j3 + 1], ys[i3], -1, 1, i3 - 1, j3 + 1], [xs[j3], ys[i3 + 1], 1, -1, i3 + 1, j3 - 1], [xs[j3 + 1], ys[i3 + 1], -1, -1, i3 + 1, j3 + 1]], k;
+      var order = cs.map(function (c, q) { return q; }).sort(function (p, q) { return Math.hypot(cs[p][0] - tx, cs[p][1] - ty) - Math.hypot(cs[q][0] - tx, cs[q][1] - ty); });
+      for (k = 0; k < 4; k++) { var q = order[k], c = cs[q], ukey = i3 + "," + j3 + "," + q; if (used[ukey]) { continue; }
+        if (!(wallAt(c[4], j3, i3, j3) && wallAt(i3, c[5], i3, j3))) { continue; }
+        var cw = Math.min(1.7, (xs[j3 + 1] - xs[j3]) * 0.45), ch = Math.min(2.3, (ys[i3 + 1] - ys[i3]) * 0.6), x2 = c[0] + c[2] * cw, y2 = c[1] + c[3] * ch;
+        if (![[c[0], c[1]], [x2, c[1]], [c[0], y2], [x2, y2]].every(function (p) { return pip(p[0] + (x2 - p[0]) * 0.02, p[1] + (y2 - p[1]) * 0.02, poly) || dbd(p[0], p[1], poly) < 0.05; })) { continue; }
+        used[ukey] = 1; nd++; walls.push([x2, c[1], x2, y2], [x2, y2, c[0], y2]); var dcx = (c[0] + x2) / 2, dcy = (c[1] + y2) / 2;
+        rooms.forEach(function (r) { var dist = Math.hypot(r[1] - dcx, r[2] - dcy); if (r[0] !== "Douche" && dist < 2.4) { var vx2 = dist < 0.01 ? -c[2] : (r[1] - dcx) / dist, vy2 = dist < 0.01 ? -c[3] : (r[2] - dcy) / dist; r[1] += vx2 * (2.4 - dist) + vx2 * 0.3; r[2] += vy2 * (2.4 - dist) + vy2 * 0.3; } });
+        rooms.push(["Douche", dcx, dcy, Math.max(cw, ch) * 0.9]); return true; }
+      return false;
+    }
+    function gcell(g2) { if (!G[g2] || !G[g2].length) { return null; } var best = G[g2][0], bs = -1; G[g2].forEach(function (c) { var s2 = (xs[c[1] + 1] - xs[c[1]]) * (ys[c[0] + 1] - ys[c[0]]); if (s2 > bs) { bs = s2; best = c; } }); return best; }
+    function ctr(c) { return [(xs[c[1]] + xs[c[1] + 1]) / 2, (ys[c[0]] + ys[c[0] + 1]) / 2]; }
+    if (n >= 1 && pg.dp) { var t0 = gcell(0); if (!t0 || !carve(t0, (xl + xh) / 2, (yl + yh) / 2)) { warn.push("Douche de la chambre principale non placée."); } }
+    for (g = 1; g <= Math.min(pg.di, n - 1); g++) { var t1 = gcell(g); if (!t1 || !carve(t1, (xl + xh) / 2, (yl + yh) / 2)) { warn.push("Douche de la chambre " + (g + 1) + " non placée."); } }
+    if (n >= 1 && pg.dc) {
+      var ok = false, cand = []; for (g = 0; g < n; g++) { cand.push(g); } if (n > 1) { cand.push(cand.shift()); }
+      cand.forEach(function (g3) { if (ok) { return; } G[g3].forEach(function (c) { if (ok) { return; } var tg = ctr(c), adj = cor.find(function (q) { return Math.abs(q[0] - c[0]) + Math.abs(q[1] - c[1]) === 1; }); if (adj || !cor.length) { var tc = adj ? ctr(adj) : [(xl + xh) / 2, (yl + yh) / 2]; if (carve(c, tc[0], tc[1])) { ok = true; } } }); });
+      if (!ok) { warn.push("Douche commune non placée."); }
+    }
+    var rE = rooms.map(function (r) { return [r[0] === "Salon" || r[0] === "Salon / cuisine" ? "Séjour" : r[0] === "Cuisine" ? "Chambre" : r[0], r[1], r[2], r[3]]; });
+    return { i: walls, r: rooms, rE: rE, nd: nd, warn: warn };
+  }
+  function forme(f, W, D, n) {
+    var s = W / 3;
+    if (f === "l") { return [[0, 0], [W - n, 0], [W - n, n], [W, n], [W, D], [0, D]]; }
+    if (f === "t") { return [[0, 0], [W, 0], [W, n], [(W + s) / 2, n], [(W + s) / 2, D], [(W - s) / 2, D], [(W - s) / 2, n], [0, n]]; }
+    if (f === "u") { return [[0, 0], [W, 0], [W, D], [(W + s) / 2, D], [(W + s) / 2, D - n], [(W - s) / 2, D - n], [(W - s) / 2, D], [0, D]]; }
+    return [[0, 0], [W, 0], [W, D], [0, D]];
+  }
+  function annexe(poly, t, f, side, w, d) {
+    var vx = poly.map(function (p) { return p[0]; }), vy = poly.map(function (p) { return p[1]; }), bnd = { h: [1, Math.min.apply(null, vy)], b: [1, Math.max.apply(null, vy)], g: [0, Math.min.apply(null, vx)], d: [0, Math.max.apply(null, vx)] }[side], best = null, i;
+    for (i = 0; i < poly.length; i++) { var p = poly[i], q = poly[(i + 1) % poly.length], ix = bnd[0];
+      if (Math.abs(p[ix] - bnd[1]) < 0.05 && Math.abs(q[ix] - bnd[1]) < 0.05) { var L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L > 0.5 && (!best || L > best.L)) { best = { p: p, q: q, L: L }; } } }
+    if (!best) { return null; }
+    var ux = (best.q[0] - best.p[0]) / best.L, uy = (best.q[1] - best.p[1]) / best.L, w2 = Math.min(w, best.L), mx = (best.p[0] + best.q[0]) / 2, my = (best.p[1] + best.q[1]) / 2, out = { h: [0, -1], b: [0, 1], g: [-1, 0], d: [1, 0] }[side];
+    var s = (-uy * out[0] + ux * out[1]) > 0 ? 1 : -1;
+    return { t: t, f: f === "d" ? "demi" : "rect", x1: mx - ux * w2 / 2, y1: my - uy * w2 / 2, x2: mx + ux * w2 / 2, y2: my + uy * w2 / 2, s: s, d: f === "c" ? w2 : d };
+  }
+  function setq(id, v) { var e = $(id); if (e) { if (e.type === "checkbox") { e.checked = v; } else { e.value = String(v); } e.dispatchEvent(new Event("change", { bubbles: true })); } }
+  function lire() { return { nom: $("pl-nom").value.trim(), fond: $("pl-fond").value, sem: num("pl-sem", 1), ps: num("pl-ps", 20), pb: num("pl-pb", 20), ph: num("pl-ph", 30), tech: $("pl-show").checked ? $("pl-tech").value.trim() : "" }; }
+  function renderLibre(ex0, ex1, N, dmax, warn) {
+    var o = lire(), R0 = poteaux(ex0, dmax), R0c = ex0.a && ex0.a.length ? poteaux({ k: 1, o: ex0.o, i: ex0.i, r: ex0.r, a: [] }, dmax) : R0, oa = {}, ob = {}, key, out;
+    for (key in o) { oa[key] = o[key]; ob[key] = o[key]; } oa.lvl = ex1 ? "RDC" : ""; ob.lvl = "ÉTAGE";
+    out = [svgLibre("d", ex0, R0, oa), svgLibre("f", ex0, R0, oa), svgLibre("c", ex0, R0, oa)];
+    if (ex1) { var R1 = poteaux(ex1, dmax); R1.P = R0c.P; out.push(svgLibre("d", ex1, R1, ob), svgLibre("c", ex1, R1, ob)); R1.warn.forEach(function (w) { warn.push(w); }); }
+    R0.warn.forEach(function (w) { warn.push(w); });
+    LAST = null; LIBRE = { ex: ex0, R: R0, N: N }; SV = out;
+    var nx = R0.P.filter(function (p) { return p.t === "x"; }).length;
+    $("pl-out").innerHTML = out.join(""); $("pl-pdf").style.display = "block"; $("pl-dv").style.display = "block";
+    $("pl-msg").textContent = (R0.P.length - nx) + " poteaux au rez-de-chaussée, " + nx + " croisement(s) de poutres dans les WC. " + warn.join(" ") + " Plans à vérifier.";
+  }
+  window.genererPlansLibres = function (ex, dmax) { renderLibre(ex, null, Math.round(num("pl-niv", 1)), dmax || 4, []); };
+  $("pl-lib").addEventListener("click", function () {
+    var msg = $("pl-msg"), f = $("pl-fm").value, W = num("pl-fw", 12), D = num("pl-fd", 10), nn = num("pl-fn", 4), poly = [], warn = [], N = Math.round(num("pl-niv", 1)), dmax = num("pl-dmax", 4);
+    if (f === "p") {
+      String($("pl-fp").value).split(/[\s;]+/).forEach(function (t) { var q = t.split(","), x = parseFloat(q[0]), y = parseFloat(q[1]); if (q.length === 2 && isFinite(x) && isFinite(y)) { poly.push([x, y]); } });
+      if (poly.length < 3) { msg.textContent = "Contour libre : donnez au moins 3 points, par exemple 0,0 12,0 12,8 0,8 (décimales avec un point)."; return; }
+    } else {
+      if (W < 4 || D < 4) { msg.textContent = "La largeur et la profondeur doivent être d'au moins 4 m."; return; }
+      if (f !== "r" && (nn < 1 || nn > Math.min(W, D) - 1.5)) { msg.textContent = "Le décroché doit être compris entre 1 m et " + f1(Math.min(W, D) - 1.5) + " m."; return; }
+      poly = forme(f, W, D, nn);
+    }
+    var ar = 0, i; for (i = 0; i < poly.length; i++) { var a = poly[i], b = poly[(i + 1) % poly.length]; ar += a[0] * b[1] - b[0] * a[1]; }
+    if (Math.abs(ar) / 2 < 12) { msg.textContent = "Le bâtiment est trop petit (moins de 12 m²)."; return; }
+    var dm = distribuer(poly, { n: Math.round(num("pl-nch", 3)), dp: $("pl-dp").value === "1", di: Math.max(0, Math.round(num("pl-di", 0))), dc: $("pl-dc").value === "1" });
+    dm.warn.forEach(function (w) { warn.push(w); });
+    var a0 = [], v = $("pl-vf").value;
+    if (v !== "0") { var av = annexe(poly, "veranda", v, $("pl-vs").value, num("pl-vw", 5), num("pl-vd", 2.5)); if (av) { a0.push(av); } else { warn.push("Véranda non placée : pas de mur droit de ce côté."); } }
+    var ex0 = { nm: "Forme libre", k: 1, o: poly, i: dm.i, r: dm.r, a: a0 }, ex1 = null, bf = $("pl-bf").value;
+    if (N > 1) { var a1 = []; if (bf !== "0") { var ab = annexe(poly, "balcon", bf, $("pl-bs").value, num("pl-bw", 4), num("pl-bd", 1.2)); if (ab) { a1.push(ab); } else { warn.push("Balcon non placé : pas de mur droit de ce côté."); } } ex1 = { nm: "Forme libre", k: 1, o: poly, i: dm.i, r: dm.rE, a: a1 }; }
+    else if (bf !== "0") { warn.push("Balcon ignoré : bâtiment de plain-pied."); }
+    renderLibre(ex0, ex1, N, dmax, warn);
+  });
+  function devisLibre() {
+    var L = LIBRE, ex = L.ex, R = L.R, N = Math.min(7, Math.max(1, L.N)), msg = $("pl-msg"), poly = ex.o, i, per = 0, ar = 0, y0 = 1e9, y1 = -1e9, Pi = 0, nd = 0, ht = num("pl-ht", 3);
+    if (L.N > 7) { msg.textContent = "Le devis automatique va jusqu'à R+6. Au-delà, une étude de structure est nécessaire : faites le devis par parties dans les onglets."; return; }
+    for (i = 0; i < poly.length; i++) { var a = poly[i], b = poly[(i + 1) % poly.length]; per += Math.hypot(b[0] - a[0], b[1] - a[1]); ar += a[0] * b[1] - b[0] * a[1]; y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); }
+    ar = Math.abs(ar) / 2; var Db = y1 - y0;
+    ex.i.forEach(function (s) { Pi += Math.hypot(s[2] - s[0], s[3] - s[1]); });
+    ex.r.forEach(function (r) { if (/wc|toil|douche/i.test(r[0])) { nd++; } });
+    var op = ouvertures(ex, R.W), po = op.filter(function (q) { return q.t !== "f"; }).length, fe = op.length - po;
+    setq("pq-niv", N - 1); setq("pq-fd", { l: "1", m: "2", i: "3", r: "4" }[$("pl-fond").value] || "0"); setq("pq-dal", $("pl-dal").value); setq("pq-toit", $("pl-toit").value); setq("pq-cov", $("pl-cov").value);
+    setq("pq-ht", ht); setq("pq-po", Math.max(1, po)); setq("pq-fe", Math.max(1, fe)); setq("pq-ba", false); setq("pq-ve", false); setq("pq-dh", false);
+    var fx = $("pl-fond").value, pre = (fx === "p" || fx === "x" ? "Puits ou pieux : à remplir à la main dans l'onglet Fondation. " : "") + "Véranda et balcon ne sont pas comptés dans ce devis. ";
+    msg.textContent = pre + window.__bcPlan({ Pe: per, Pi: Pi, Ld: Math.min(nd * 4, Pi), nd: nd, di: 0, W: ar / Db, D: Db, H: ht, N: N, np: R.P.filter(function (p) { return p.t === "p"; }).length });
+  }
   $("pl-dv").addEventListener("click", function () {
+    if (!LAST && LIBRE) { devisLibre(); return; }
     var o = LAST, msg = $("pl-msg");
     if (!o || !window.__bcPlan) { msg.textContent = "Générez d'abord les plans."; return; }
     if (o.niv > 7) { msg.textContent = "Le devis automatique va jusqu'à R+6. Au-delà, une étude de structure est nécessaire : faites le devis par parties dans les onglets."; return; }
