@@ -1,0 +1,204 @@
+"use strict";
+
+const FONDATIONS = [
+  [/puits|pie[uù]/i, "p"],
+  [/radier/i, "r"],
+  [/mixte/i, "m"],
+  [/filante|longrine/i, "l"],
+  [/isol[eé]e|semelle/i, "i"]
+];
+
+const AVERTISSEMENT_PRO = "Plans schématiques et indicatifs : à vérifier et valider par un professionnel avant tout chantier.";
+
+function nettoyerTexte(v, max) {
+  if (v === null || v === undefined) { return ""; }
+  let s = String(v).replace(/[<>"'`]/g, "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+  s = s.replace(/[\n\r\t]+/g, " ").replace(/\s+/g, " ").trim();
+  return max > 0 ? s.slice(0, max) : s;
+}
+
+function nombre(v) {
+  if (typeof v === "number") { return Number.isFinite(v) ? v : NaN; }
+  if (typeof v !== "string") { return NaN; }
+  const s = v.trim().replace(",", ".");
+  return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN;
+}
+
+function borne(v, min, max, defaut) {
+  const n = nombre(v);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : defaut;
+}
+
+function listeMesures(v, min, max, maxCount) {
+  const brut = Array.isArray(v) ? v : String(v === null || v === undefined ? "" : v).split(/[\s;,]+/);
+  const out = [];
+  let rejete = false;
+  for (let i = 0; i < brut.length && out.length < maxCount; i++) {
+    const n = nombre(brut[i]);
+    if (Number.isFinite(n) && n >= min && n <= max) { out.push(Math.round(n * 100) / 100); }
+    else if (String(brut[i]).trim() !== "") { rejete = true; }
+  }
+  return { valeurs: out, rejete: rejete };
+}
+
+function typeDepuis(v) {
+  const s = nettoyerTexte(v, 120).toLowerCase();
+  if (!s) { return ""; }
+  if (/^[fdc]$/.test(s)) { return s; }
+  if (/fondation|semelle|radier|fond/.test(s)) { return "f"; }
+  if (/coffrage|coffre|poutre|dalle/.test(s)) { return "c"; }
+  if (/distribution|distrib|plan|pi[eè]ce/.test(s)) { return "d"; }
+  return "";
+}
+
+function niveauxDepuis(v, estimes) {
+  const s = nettoyerTexte(v, 80).toLowerCase();
+  let m = s.match(/r\s*\+\s*(\d+)/);
+  if (m) { return Math.max(1, Math.min(20, parseInt(m[1], 10) + 1)); }
+  m = s.match(/(\d+)\s*(?:étage|etage)/);
+  if (m) { return Math.max(1, Math.min(20, parseInt(m[1], 10) + 1)); }
+  if (/plain.?pied|\brdc\b|rez.?de.?chauss[ée]e/.test(s)) { return 1; }
+  const n = nombre(v);
+  if (Number.isFinite(n) && n >= 1 && n <= 20) { return Math.round(n); }
+  estimes.push("niveaux");
+  return 1;
+}
+
+function fondationDepuis(v, estimes, avertissements) {
+  const s = nettoyerTexte(v, 120);
+  if (!s) { estimes.push("fondation"); return ""; }
+  for (let i = 0; i < FONDATIONS.length; i++) {
+    if (FONDATIONS[i][0].test(s)) { return FONDATIONS[i][1]; }
+  }
+  avertissements.push("Type de fondation non reconnu : à préciser dans le formulaire.");
+  return "";
+}
+
+function enumDepuis(v, paires, defaut) {
+  const s = nettoyerTexte(v, 100).toLowerCase();
+  if (!s) { return defaut; }
+  for (let i = 0; i < paires.length; i++) {
+    if (paires[i][0].test(s)) { return paires[i][1]; }
+  }
+  return defaut;
+}
+
+function reglesIndicatives(n, fond) {
+  const N = Math.max(1, Math.min(20, Math.round(n) || 1));
+  let ps = N <= 3 ? 20 : N <= 5 ? 25 : N <= 8 ? 30 : N <= 13 ? 40 : 50;
+  const pb = N <= 3 ? 20 : N <= 8 ? 25 : 30;
+  const ph = N <= 3 ? 30 : N <= 8 ? 40 : 50;
+  let sem;
+  if (fond === "p") { sem = 0.9; }
+  else if (fond === "x") { sem = 0.5; }
+  else if (fond === "l") { sem = N <= 3 ? 0.6 : N <= 8 ? 0.8 : 1.2; }
+  else { sem = N <= 3 ? 1 : N <= 5 ? 1.3 : N <= 8 ? 1.6 : N <= 13 ? 2.2 : 2.8; }
+  return { ps: ps, pb: pb, ph: ph, sem: sem };
+}
+
+function validerContour(v) {
+  const points = [];
+  if (!Array.isArray(v)) { return { points: points, aire: 0, valide: false }; }
+  for (let i = 0; i < v.length && i < 40; i++) {
+    const p = v[i];
+    if (!Array.isArray(p) || p.length < 2) { return { points: [], aire: 0, valide: false }; }
+    const x = nombre(p[0]), y = nombre(p[1]);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 1000 || Math.abs(y) > 1000) {
+      return { points: [], aire: 0, valide: false };
+    }
+    points.push([Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
+  }
+  if (points.length < 3) { return { points: [], aire: 0, valide: false }; }
+  let ar = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length];
+    ar += a[0] * b[1] - b[0] * a[1];
+  }
+  const aire = Math.abs(ar) / 2;
+  return { points: points, aire: Math.round(aire * 100) / 100, valide: aire >= 12 };
+}
+
+function normaliser(brut, indice) {
+  const src = brut && typeof brut === "object" && !Array.isArray(brut) ? brut : {};
+  const avertissements = [];
+  const estimes = [];
+  const manquants = [];
+  const d = {
+    type_plan: "", nom: "", niveaux: 1, fondation: "", axesX: [], axesY: [], semelle: 1,
+    poteau_cm: 20, poutre_largeur_cm: 20, poutre_hauteur_cm: 30, dalle: "", mur_ext_cm: 15,
+    cloison_cm: 12, hauteur: 3, toiture: "", couverture: "", pieces: [], contour: [],
+    contour_aire: 0, confiance: 0, champs_manquants: []
+  };
+
+  d.type_plan = indice ? typeDepuis(indice) : typeDepuis(src.type_plan);
+  if (!d.type_plan) { manquants.push("type_plan"); }
+  d.nom = nettoyerTexte(src.nom, 80);
+  d.niveaux = niveauxDepuis(src.niveaux, estimes);
+  d.fondation = fondationDepuis(src.fondation, estimes, avertissements);
+
+  const X = listeMesures(src.axesX, 0.5, 30, 30);
+  const Y = listeMesures(src.axesY, 0.5, 30, 30);
+  d.axesX = X.valeurs;
+  d.axesY = Y.valeurs;
+  if (X.rejete || Y.rejete) { avertissements.push("Certaines portées étaient hors limites (0,5 à 30 m) et ont été ignorées."); }
+  if (!d.axesX.length) { manquants.push("axesX"); }
+  if (!d.axesY.length) { manquants.push("axesY"); }
+
+  const reg = reglesIndicatives(d.niveaux, d.fondation);
+  const champ = (cle, min, max, defaut) => {
+    const v = src[cle];
+    if (v === null || v === undefined || v === "" || !Number.isFinite(nombre(v))) { estimes.push(cle); return defaut; }
+    return borne(v, min, max, defaut);
+  };
+  d.semelle = champ("semelle", 0.3, 6, reg.sem);
+  d.poteau_cm = champ("poteau_cm", 12, 100, reg.ps);
+  d.poutre_largeur_cm = champ("poutre_largeur_cm", 12, 80, reg.pb);
+  d.poutre_hauteur_cm = champ("poutre_hauteur_cm", 15, 120, reg.ph);
+  d.mur_ext_cm = champ("mur_ext_cm", 10, 40, 15);
+  d.cloison_cm = champ("cloison_cm", 5, 20, 12);
+  d.hauteur = champ("hauteur", 2.2, 6, 3);
+
+  d.dalle = enumDepuis(src.dalle, [[/corps|creux|nervure/, "c"], [/pleine|massive/, "p"]], "");
+  d.toiture = enumDepuis(src.toiture, [[/terrasse/, "t"], [/charpente|toiture|pente/, "c"]], "");
+  d.couverture = enumDepuis(src.couverture, [[/tuile/, "tuile"], [/t[ôo]le/, "tole"]], "");
+  if (!d.dalle) { estimes.push("dalle"); }
+  if (!d.toiture) { estimes.push("toiture"); }
+
+  if (Array.isArray(src.pieces)) {
+    for (let i = 0; i < Math.min(src.pieces.length, 20); i++) {
+      const ligne = Array.isArray(src.pieces[i]) ? src.pieces[i] : [];
+      const rang = [];
+      for (let j = 0; j < Math.min(ligne.length, 20); j++) { rang.push(nettoyerTexte(ligne[j], 30) || "Pièce"); }
+      if (rang.length) { d.pieces.push(rang); }
+    }
+  }
+  const contour = validerContour(src.contour);
+  if (contour.valide) { d.contour = contour.points; d.contour_aire = contour.aire; }
+  else if (src.contour) { avertissements.push("Contour libre inexploitable (3 points minimum, 12 m² minimum) : utilisez les portées entre axes."); }
+
+  d.confiance = Math.max(0, Math.min(1, Number.isFinite(nombre(src.confiance)) ? nombre(src.confiance) : 0));
+  if (Array.isArray(src.champs_manquants)) {
+    for (let i = 0; i < Math.min(src.champs_manquants.length, 30); i++) {
+      const s = nettoyerTexte(src.champs_manquants[i], 60);
+      if (s && manquants.indexOf(s) < 0) { manquants.push(s); }
+    }
+  }
+  d.champs_manquants = manquants.slice(0, 40);
+
+  if (d.niveaux >= 4) { avertissements.push("À partir de R+3, une étude de structure par un ingénieur est indispensable."); }
+  if (estimes.length) {
+    avertissements.push("Données non lues dans le plan, complétées par des règles indicatives : " + estimes.join(", ") + ".");
+  }
+  avertissements.push(AVERTISSEMENT_PRO);
+
+  return { donnees: d, avertissements: avertissements.slice(0, 12), champs_estimes: estimes };
+}
+
+module.exports = {
+  normaliser: normaliser,
+  reglesIndicatives: reglesIndicatives,
+  nettoyerTexte: nettoyerTexte,
+  validerContour: validerContour,
+  AVERTISSEMENT_PRO: AVERTISSEMENT_PRO
+};
+  
