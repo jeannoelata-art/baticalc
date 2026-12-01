@@ -2967,8 +2967,9 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   });
 
   var SUG_LOCK = false, AI_PIECES = null;
-  var licenceIA = window.__bcLicence && window.__bcLicence();
-  if (!licenceIA || licenceIA.offre !== "p7" || !licenceIA.cle) {
+  var IA_GRATUITE = Date.now() < Date.parse("2027-01-06T00:00:00+01:00");
+  var licenceIA = (window.__bcLicence && window.__bcLicence()) || { offre: "", cle: "" };
+  if (!IA_GRATUITE && (!licenceIA || licenceIA.offre !== "p7" || !licenceIA.cle)) {
     $("pl-ia").disabled = true;
     $("pl-ia-msg").textContent = "Lecture IA disponible avec un Pass 7 jours actif.";
   }
@@ -3005,7 +3006,7 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   $("pl-ia").addEventListener("click", async function () {
     var btn = this, msg = $("pl-ia-msg"), f = $("pl-file").files[0];
     if (!f) { msg.textContent = "Choisissez d'abord une image ou un PDF."; return; }
-    if (!licenceIA || licenceIA.offre !== "p7" || !licenceIA.cle) { msg.textContent = "Pass 7 jours actif requis pour l'analyse IA."; return; }
+    if (!IA_GRATUITE && (!licenceIA || licenceIA.offre !== "p7" || !licenceIA.cle)) { msg.textContent = "Pass 7 jours actif requis pour l'analyse IA."; return; }
     btn.disabled = true; msg.textContent = "Lecture du plan en cours…";
     try {
       var brut = await lireFichier(f), type = String(f.type || "").toLowerCase(), base64 = base64DeDataUrl(brut);
