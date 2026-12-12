@@ -2967,9 +2967,9 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   });
 
   var SUG_LOCK = false, AI_PIECES = null;
-  var IA_GRATUITE = Date.now() < Date.parse("2027-01-06T00:00:00+01:00");
-  var licenceIA = (window.__bcLicence && window.__bcLicence()) || { offre: "", cle: "" };
-  if (!IA_GRATUITE && (!licenceIA || licenceIA.offre !== "p7" || !licenceIA.cle)) {
+  var licenceIA = window.__bcLicence && window.__bcLicence();
+  var IA_GRATUITE = Date.now() < Date.parse("2027-01-05T23:59:59");
+  if ((!licenceIA || licenceIA.offre !== "p7" || !licenceIA.cle) && !IA_GRATUITE) {
     $("pl-ia").disabled = true;
     $("pl-ia-msg").textContent = "Lecture IA disponible avec un Pass 7 jours actif.";
   }
@@ -3006,7 +3006,8 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   $("pl-ia").addEventListener("click", async function () {
     var btn = this, msg = $("pl-ia-msg"), f = $("pl-file").files[0];
     if (!f) { msg.textContent = "Choisissez d'abord une image ou un PDF."; return; }
-    if (!IA_GRATUITE && (!licenceIA || licenceIA.offre !== "p7" || !licenceIA.cle)) { msg.textContent = "Pass 7 jours actif requis pour l'analyse IA."; return; }
+    var aLic = !!(licenceIA && licenceIA.offre === "p7" && licenceIA.cle);
+    if (!aLic && !IA_GRATUITE) { msg.textContent = "Pass 7 jours actif requis pour l'analyse IA."; return; }
     btn.disabled = true; msg.textContent = "Lecture du plan en cours…";
     try {
       var brut = await lireFichier(f), type = String(f.type || "").toLowerCase(), base64 = base64DeDataUrl(brut);
@@ -3014,7 +3015,7 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
       if (base64.length > 4190000) { throw new Error("Fichier trop volumineux (3 Mo maximum). Exportez une image compressée."); }
       var r = await fetch("/api/analyser-plan", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ licence: licenceIA.cle, fichier: { nom: f.name, type: type, base64: base64 }, typePlan: "auto" })
+        body: JSON.stringify({ licence: aLic ? licenceIA.cle : "", fichier: { nom: f.name, type: type, base64: base64 }, typePlan: "auto" })
       });
       var j = await r.json().catch(function () { return {}; });
       if (r.status === 413) { throw new Error("Fichier trop volumineux (3 Mo maximum). Exportez une image compressée."); }
@@ -3425,6 +3426,236 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     w.document.write("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Plans</title><style>body{margin:0}.p{page-break-after:always;padding:10px}svg{width:100%!important;border:0!important}</style></head><body>" + SV.map(function (x) { return '<div class="p">' + x + "</div>"; }).join("") + "<p style=\"font:14px Arial;padding:10px\">Pour enregistrer : menu du navigateur, Imprimer, puis Enregistrer en PDF.</p></body></html>");
     w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 500);
   });
+})();
+</script>
+<script>
+/* Assistant IA de questions (onglet « Assistant », mode Particulier). N'utilise que /api/assistant. */
+(function () {
+  var API = "/api/assistant", MAXH = 12, hist = [], champs = {}, occupe = false, ecoute = false;
+  function $(i) { return document.getElementById(i); }
+  var nav = $("tabs"), main = document.querySelector("main");
+  if (!nav || !main) { return; }
+  var esqTab = nav.querySelector('[data-tab="esq"]');
+
+  var st = document.createElement("style");
+  st.textContent =
+    "#as-log{max-height:48vh;overflow-y:auto;border:1px solid #d6dee8;border-radius:12px;padding:10px;background:#f6f9fc;margin-top:10px}" +
+    ".as-b{max-width:88%;margin:6px 0;padding:9px 12px;border-radius:14px;font-size:16px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}" +
+    ".as-u{margin-left:auto;background:#1f4e79;color:#fff;border-bottom-right-radius:4px}" +
+    ".as-a{margin-right:auto;background:#fff;color:#1b2a3a;border:1px solid #d6dee8;border-bottom-left-radius:4px}" +
+    ".as-w{opacity:.6}" +
+    "#as-txt{width:100%;margin-top:10px;font-size:16px;padding:10px;border:1px solid #b8c4d2;border-radius:10px;font-family:inherit;box-sizing:border-box}" +
+    ".as-row{display:flex;gap:8px;margin-top:8px}.as-row .btn{margin-top:0}" +
+    "#as-mic{width:64px;flex:none;background:#f97316;box-shadow:0 3px 0 #c2570c}#as-mic.on{background:#b3261e;box-shadow:0 3px 0 #7f1a14}" +
+    "#as-card{display:none;margin-top:12px;padding:12px;border:2px solid #16a34a;border-radius:12px;background:#f1faf4;color:#14301f}" +
+    "#as-card label{display:block;margin-top:8px;font-weight:bold;font-size:14px}" +
+    "#as-card input,#as-card select{width:100%;font-size:16px;padding:8px;box-sizing:border-box}";
+  document.head.appendChild(st);
+
+  var sec = document.createElement("section"); sec.className = "panel"; sec.id = "as";
+  sec.innerHTML =
+    '<h2>👷 Assistant BatiCalc</h2>' +
+    '<p class="aide">Décrivez votre projet de maison avec vos mots. L\'assistant pose des questions et répond. Les valeurs trouvées s\'affichent ci-dessous : vous les vérifiez et les corrigez avant de remplir le formulaire.</p>' +
+    '<div id="as-log" aria-live="polite"></div>' +
+    '<div id="as-card"></div>' +
+    '<textarea id="as-txt" rows="2" placeholder="Écrivez ou dictez votre message..."></textarea>' +
+    '<div class="as-row"><button type="button" class="btn" id="as-mic" aria-label="Dicter avec le micro">🎤</button><button type="button" class="btn" id="as-send">Envoyer</button></div>' +
+    '<p class="note" id="as-msg">Limite : 20 messages par jour. Le texte dicté reste modifiable avant l\'envoi. Estimation seulement : un professionnel doit valider votre projet.</p>';
+  main.appendChild(sec);
+
+  var tb = document.createElement("button");
+  tb.type = "button"; tb.className = "hl"; tb.setAttribute("data-tab", "as"); tb.textContent = "👷 Assistant";
+  if (esqTab && esqTab.parentNode === nav) { nav.insertBefore(tb, esqTab.nextSibling); } else { nav.insertBefore(tb, nav.firstChild); }
+  function sync() { tb.style.display = esqTab ? esqTab.style.display : ""; }
+  sync();
+  if (esqTab && window.MutationObserver) { new MutationObserver(sync).observe(esqTab, { attributes: true, attributeFilter: ["style"] }); }
+
+  tb.addEventListener("click", function () {
+    var ps = document.querySelectorAll(".panel"), bs = nav.querySelectorAll("button"), i;
+    for (i = 0; i < ps.length; i++) { ps[i].classList.remove("on"); }
+    for (i = 0; i < bs.length; i++) { bs[i].classList.toggle("on", bs[i] === tb); }
+    sec.classList.add("on"); window.scrollTo(0, 0);
+  });
+
+  var log = $("as-log"), txt = $("as-txt"), send = $("as-send"), mic = $("as-mic"), msg = $("as-msg"), card = $("as-card");
+  function bulle(qui, t, attente) {
+    var d = document.createElement("div"); d.className = "as-b " + (qui === "u" ? "as-u" : "as-a") + (attente ? " as-w" : "");
+    d.textContent = t; log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+  }
+  bulle("a", "Bonjour 👋 Je suis l'assistant BatiCalc. Parlez-moi de votre projet : la taille de votre terrain, le nombre de chambres, d'étages... Vous pourrez tout vérifier avant le calcul.");
+
+  /* ---- valeurs proposées ---- */
+  var CH = [
+    ["terrain_longueur", "Longueur du terrain (m)", "n", 1, 2000, false],
+    ["terrain_largeur", "Largeur du terrain (m)", "n", 1, 2000, false],
+    ["niveaux", "Niveaux (0 = plain-pied, 1 = R+1...)", "n", 0, 6, true],
+    ["chambres", "Chambres", "n", 0, 20, true],
+    ["douches", "Douches (total)", "n", 0, 20, true],
+    ["salons", "Salons", "n", 0, 5, true],
+    ["toiture", "Toiture", "s", [["charpente_tole", "Charpente avec tôle"], ["charpente_tuile", "Charpente avec tuile"], ["terrasse", "Toiture-terrasse"]]],
+    ["dalle", "Dalle des étages", "s", [["pleine", "Dalle pleine"], ["corps_creux", "Dalle à corps creux"]]]
+  ];
+  function nettoyer(def, v) {
+    if (def[2] === "s") { var i; for (i = 0; i < def[3].length; i++) { if (def[3][i][0] === v) { return v; } } return null; }
+    var x = typeof v === "number" ? v : parseFloat(String(v).replace(",", "."));
+    if (isNaN(x) || x < def[3] || x > def[4]) { return null; }
+    return def[5] ? Math.round(x) : Math.round(x * 100) / 100;
+  }
+  function dessinerCarte(pret) {
+    var h = "", n = 0;
+    CH.forEach(function (def) {
+      if (champs[def[0]] === undefined) { return; }
+      n++; var id = "as-f-" + def[0];
+      h += '<label for="' + id + '">' + def[1] + "</label>";
+      if (def[2] === "s") {
+        h += '<select id="' + id + '">' + def[3].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === champs[def[0]] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
+      } else { h += '<input id="' + id + '" type="text" inputmode="decimal" value="' + String(champs[def[0]]).replace(".", ",") + '">'; }
+    });
+    if (!n) { card.style.display = "none"; card.innerHTML = ""; return; }
+    card.innerHTML = "<b>" + (pret ? "✅ J'ai assez d'informations." : "📝 Valeurs comprises jusqu'ici.") + "</b><div style=\"font-size:14px;margin-top:4px\">Vérifiez-les et corrigez-les si besoin. Si vous changez une valeur ici, dites-le aussi à l'assistant dans la discussion.</div>" + h +
+      '<button type="button" class="btn" id="as-apply">Remplir le formulaire « Mon projet »</button>';
+    card.style.display = "block";
+    CH.forEach(function (def) {
+      var el = $("as-f-" + def[0]); if (!el) { return; }
+      el.addEventListener("change", function () {
+        var v = def[2] === "s" ? el.value : nettoyer(def, el.value);
+        if (v === null) { el.value = String(champs[def[0]]).replace(".", ","); msg.textContent = "Valeur refusée pour « " + def[1] + " » : elle doit être entre " + def[3] + " et " + def[4] + "."; return; }
+        champs[def[0]] = v; if (def[2] !== "s") { el.value = String(v).replace(".", ","); } msg.textContent = "";
+      });
+    });
+    $("as-apply").addEventListener("click", appliquer);
+  }
+
+  /* ---- remplir le formulaire du mode Particulier (sans rien calculer) ---- */
+  function mettre(id, v) {
+    var el = $(id); if (!el) { return; }
+    el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function appliquer() {
+    var c = champs, faits = [];
+    if (esqTab && esqTab.style.display === "none") { msg.textContent = "Le remplissage du formulaire est disponible seulement dans le mode « Particulier ». Vous pouvez quand même poser toutes vos questions ici."; return; }
+    if (!$("pq-L")) { msg.textContent = "Le formulaire « Mon projet » est introuvable."; return; }
+    if (c.terrain_longueur !== undefined || c.terrain_largeur !== undefined) {
+      var nr = $("pq-nr"); if (nr && nr.checked) { nr.checked = false; nr.dispatchEvent(new Event("change", { bubbles: true })); }
+    }
+    if (c.terrain_longueur !== undefined) { mettre("pq-L", String(c.terrain_longueur).replace(".", ",")); faits.push("longueur du terrain"); }
+    if (c.terrain_largeur !== undefined) { mettre("pq-W", String(c.terrain_largeur).replace(".", ",")); faits.push("largeur du terrain"); }
+    if (c.niveaux !== undefined) { mettre("pq-niv", String(c.niveaux)); faits.push("niveaux"); }
+    if (c.chambres !== undefined) { mettre("pq-chn", String(c.chambres)); faits.push("chambres"); }
+    if (c.douches !== undefined) { mettre("pq-dcn", String(c.douches)); faits.push("douches"); }
+    if (c.salons !== undefined) { mettre("pq-san", String(c.salons)); faits.push("salons"); }
+    if (c.toiture !== undefined) {
+      if (c.toiture === "terrasse") { mettre("pq-toit", "t"); } else { mettre("pq-toit", "c"); mettre("pq-cov", c.toiture === "charpente_tuile" ? "tuile" : "tole"); }
+      faits.push("toiture");
+    }
+    if (c.dalle !== undefined) { mettre("pq-dal", c.dalle === "corps_creux" ? "c" : "p"); faits.push("dalle"); }
+    if (!faits.length) { msg.textContent = "Rien à remplir pour le moment."; return; }
+    if (typeof fermerPop === "function") { fermerPop(); }
+    if (esqTab) { esqTab.click(); }
+    var esq = $("esq");
+    if (esq) {
+      var b = $("as-banner");
+      if (!b) { b = document.createElement("div"); b.id = "as-banner"; b.style.cssText = "margin:10px 0;padding:10px 12px;border:2px solid #16a34a;border-radius:10px;background:#f1faf4;color:#14301f;font-size:15px"; esq.insertBefore(b, esq.children[1] || null); }
+      b.textContent = "✅ L'assistant a rempli : " + faits.join(", ") + ". Vérifiez chaque valeur et corrigez-la si besoin avant de continuer. Rien n'est calculé automatiquement.";
+    }
+    window.scrollTo(0, 0);
+  }
+
+  /* ---- envoi ---- */
+  function envoyer() {
+    var t = txt.value.trim(); if (!t || occupe) { return; }
+    if (navigator.onLine === false) { msg.textContent = "📵 Vous êtes hors ligne. L'assistant a besoin d'internet : reconnectez-vous puis renvoyez votre message (il est conservé)."; return; }
+    if (ecoute && rec) { try { rec.stop(); } catch (e) {} }
+    hist.push({ role: "user", content: t }); bulle("u", t); txt.value = "";
+    occupe = true; send.disabled = true; msg.textContent = "";
+    var att = bulle("a", "…", true);
+    var h = hist.slice(-MAXH); if (h.length && h[0].role !== "user") { h = h.slice(1); }
+    fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: h }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, code: r.status, d: d || {} }; }); })
+      .then(function (x) {
+        if (!x.ok) {
+          var e1 = new Error(x.code === 429 ? (x.d.erreur || "Limite du jour atteinte (20 messages par jour). Revenez demain.") : x.code >= 500 || x.code === 404 ? "Le service de l'assistant est indisponible pour le moment. Réessayez dans quelques minutes." : (x.d.erreur || "L'assistant ne répond pas pour le moment. Réessayez."));
+          e1.serveur = true; throw e1;
+        }
+        var rep = String(x.d.reponse || "").trim() || "Je n'ai pas compris, pouvez-vous reformuler ?";
+        att.textContent = rep; att.className = "as-b as-a"; hist.push({ role: "assistant", content: rep });
+        var nv = x.d.champs && typeof x.d.champs === "object" ? x.d.champs : {};
+        CH.forEach(function (def) { if (nv[def[0]] !== undefined && nv[def[0]] !== null) { var v = nettoyer(def, nv[def[0]]); if (v !== null) { champs[def[0]] = v; } } });
+        dessinerCarte(x.d.pret === true); log.scrollTop = log.scrollHeight;
+      })
+      .catch(function (er) {
+        att.remove(); hist.pop(); txt.value = t;
+        msg.textContent = er && er.serveur && er.message ? er.message : "Problème de réseau : l'assistant n'a pas pu être joint. Vérifiez votre connexion internet puis réessayez (votre message est conservé).";
+      })
+      .then(function () { occupe = false; send.disabled = false; });
+  }
+  function reseau() { if (navigator.onLine === false) { msg.textContent = "📵 Vous êtes hors ligne : l'assistant a besoin d'internet."; } else if (msg.textContent.indexOf("hors ligne") !== -1) { msg.textContent = ""; } }
+  window.addEventListener("offline", reseau); window.addEventListener("online", reseau); reseau();
+  send.addEventListener("click", envoyer);
+  txt.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && !ev.shiftKey && ev.ctrlKey) { ev.preventDefault(); envoyer(); } });
+
+  /* ---- dictée vocale (français) ---- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null;
+  if (!SR) { mic.style.display = "none"; msg.textContent = "La dictée n'est pas disponible sur ce navigateur (essayez Chrome). Vous pouvez écrire votre message."; }
+  else {
+    rec = new SR(); rec.lang = "fr-FR"; rec.continuous = false; rec.interimResults = false;
+    rec.onresult = function (e) {
+      var t = "", i; for (i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) { t += e.results[i][0].transcript; } }
+      t = t.trim(); if (t) { txt.value = (txt.value ? txt.value.replace(/\s+$/, "") + " " : "") + t; txt.focus(); }
+    };
+    rec.onend = function () { ecoute = false; mic.classList.remove("on"); mic.textContent = "🎤"; };
+    rec.onerror = function (e) {
+      var er = e && e.error;
+      msg.textContent = er === "not-allowed" || er === "service-not-allowed" ? "Autorisez le micro dans votre navigateur, puis réessayez." : er === "no-speech" ? "Je n'ai rien entendu. Réessayez." : "La dictée n'a pas marché. Vous pouvez écrire votre message.";
+    };
+    mic.addEventListener("click", function () {
+      if (ecoute) { try { rec.stop(); } catch (e) {} return; }
+      try { msg.textContent = ""; rec.start(); ecoute = true; mic.classList.add("on"); mic.textContent = "⏹"; } catch (e) { msg.textContent = "La dictée n'a pas pu démarrer. Réessayez."; }
+    });
+  }
+
+  /* ---- bouton flottant « Assistant IA » (visible sur tous les écrans) + fenêtre de discussion ---- */
+  var fermerPop = null;
+  (function () {
+    var st2 = document.createElement("style");
+    st2.textContent =
+      "#as-fab{position:fixed;right:10px;bottom:140px;z-index:61;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:0}" +
+      "#as-fab .as-r{width:54px;height:54px;border-radius:50%;background:#1f4e79;color:#fff;font-size:30px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.35);border:2px solid #fff}" +
+      "#as-fab .as-t{background:#1f4e79;color:#fff;font-size:11px;font-weight:bold;padding:2px 7px;border-radius:9px;box-shadow:0 2px 6px rgba(0,0,0,.3)}" +
+      "#as-pop{position:fixed;left:0;right:0;bottom:0;top:8vh;z-index:10003;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -6px 28px rgba(0,0,0,.4);display:none;flex-direction:column;overflow:hidden}" +
+      "#as-pop .as-h{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#1f4e79;color:#fff;font-weight:bold;font-size:17px;flex:none}" +
+      "#as-pop .as-h button{background:#fff;color:#1f4e79;border:0;border-radius:10px;font-size:15px;font-weight:bold;padding:6px 12px}" +
+      "#as-pop .as-c{overflow-y:auto;padding:4px 12px 14px;flex:1}" +
+      "#as-pop #as{display:block;box-shadow:none;border:0;padding:0;margin:0;background:none}" +
+      "#as-pop #as h2{display:none}" +
+      "#as-pop #as-log{max-height:38vh}";
+    document.head.appendChild(st2);
+
+    var fab = document.createElement("button");
+    fab.type = "button"; fab.id = "as-fab"; fab.setAttribute("aria-label", "Ouvrir l'assistant IA");
+    fab.innerHTML = '<span class="as-r"><svg width="46" height="46" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="38" r="17" fill="#f5cfa5"/><path d="M13 33C13 15 51 15 51 33Z" fill="#fff" stroke="#c5d0dd" stroke-width="1.2"/><rect x="29" y="17" width="6" height="15" rx="2" fill="#f97316"/><rect x="9" y="31" width="46" height="6" rx="3" fill="#fff" stroke="#c5d0dd" stroke-width="1.2"/><circle cx="25.5" cy="43" r="2.3" fill="#1b2a3a"/><circle cx="38.5" cy="43" r="2.3" fill="#1b2a3a"/><path d="M25 49Q32 55 39 49" fill="none" stroke="#1b2a3a" stroke-width="2.2" stroke-linecap="round"/></svg></span><span class="as-t">Assistant IA</span>';
+    document.body.appendChild(fab);
+
+    var pop = document.createElement("div"); pop.id = "as-pop";
+    pop.innerHTML = '<div class="as-h"><span style="display:flex;align-items:center;gap:8px"><span style="background:#fff;border-radius:50%;display:flex;width:34px;height:34px;align-items:center;justify-content:center"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="38" r="17" fill="#f5cfa5"/><path d="M13 33C13 15 51 15 51 33Z" fill="#fff" stroke="#c5d0dd" stroke-width="1.2"/><rect x="29" y="17" width="6" height="15" rx="2" fill="#f97316"/><rect x="9" y="31" width="46" height="6" rx="3" fill="#fff" stroke="#c5d0dd" stroke-width="1.2"/><circle cx="25.5" cy="43" r="2.3" fill="#1b2a3a"/><circle cx="38.5" cy="43" r="2.3" fill="#1b2a3a"/><path d="M25 49Q32 55 39 49" fill="none" stroke="#1b2a3a" stroke-width="2.2" stroke-linecap="round"/></svg></span>Assistant IA</span><button type="button" id="as-x">Fermer ✕</button></div><div class="as-c" id="as-body"></div>';
+    document.body.appendChild(pop);
+    var corps = $("as-body");
+
+    function ouvrir() {
+      corps.appendChild(sec); sec.classList.add("on");
+      pop.style.display = "flex"; fab.style.display = "none";
+      log.scrollTop = log.scrollHeight;
+      setTimeout(function () { try { txt.focus(); } catch (e) {} }, 50);
+    }
+    fermerPop = function () {
+      if (ecoute && rec) { try { rec.stop(); } catch (e) {} }
+      main.appendChild(sec); sec.classList.remove("on");
+      pop.style.display = "none"; fab.style.display = "flex";
+    };
+    fab.addEventListener("click", ouvrir);
+    $("as-x").addEventListener("click", fermerPop);
+    tb.addEventListener("click", function () { if (pop.style.display === "flex") { fermerPop(); } });
+  })();
 })();
 </script>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
