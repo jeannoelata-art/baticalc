@@ -2523,7 +2523,7 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     selh("pq-cov", "Matériau de couverture (si charpente)", [["tole", "Tôle"], ["tuile", "Tuile"]]) +
     selh("pq-pen", "Nombre de pentes (si charpente)", [[1, "1 pente"], [2, "2 pentes"], [4, "4 pentes"]]) +
     "<h3>5. Dalle, balcons, véranda</h3><p class=\"note\" id=\"pq-dnote\"></p>" + selh("pq-dal", "Type de dalle des étages", [["p", "Dalle pleine"], ["c", "Dalle à corps creux (poutrelles + hourdis)"]]) + chk("pq-dh", "Dalle aussi sur le dernier niveau (si plusieurs niveaux)", true) + chk("pq-ba", "Balcons aux niveaux 1 et 2 (avec consoles)", false) + '<div class="grid">' + inp("pq-bl", "Balcon : longueur (m)", 3) + inp("pq-bp", "Balcon : profondeur (m)", 1.2) + "</div>" + chk("pq-ve", "Véranda au rez-de-chaussée", false) + '<div class="grid">' + inp("pq-vl", "Véranda : longueur (m)", 4) + inp("pq-vp", "Véranda : largeur (m)", 2.5) + "</div>" +
-    "<h3>6. Portes et fenêtres (par niveau)</h3><p class=\"aide\">Ces nombres servent seulement à calculer les linteaux et à retirer les ouvertures des murs. Les portes et fenêtres elles-mêmes ne sont pas dans le devis.</p><div class=\"grid\">" + inp("pq-po", "Portes", 5) + inp("pq-fe", "Fenêtres", 6) + "</div>" +
+    "<h3>6. Portes et fenêtres (par niveau)</h3><p class=\"aide\">Ces nombres servent seulement à calculer les linteaux. Les ouvertures ne sont pas retirées des murs. Les portes et fenêtres elles-mêmes ne sont pas dans le devis.</p><div class=\"grid\">" + inp("pq-po", "Portes", 5) + inp("pq-fe", "Fenêtres", 6) + "</div>" +
     "<h3>7. Finitions</h3>" + chk("pq-pe", "Peinture", true) + chk("pq-fp", "Faux plafond", false) +
     "<p class=\"aide\"><b>Carrelage au sol</b> : cochez les pièces</p>" + chk("pq-cs-sa", "Salon", true) + chk("pq-cs-cu", "Cuisine", true) + chk("pq-cs-ch", "Chambres", true) + chk("pq-cs-dc", "Douches", true) + chk("pq-cs-co", "Couloir", true) +
     "<p class=\"aide\"><b>Carrelage sur les murs</b> : cochez les pièces</p>" + chk("pq-cm-dc", "Murs des douches (jusqu'à 2 m)", true) + chk("pq-cm-cu", "Murs de la cuisine (jusqu'à 1,2 m)", false) + chk("pq-cm-sa", "Murs du salon", false) +
@@ -2645,7 +2645,7 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     if ($("pq-np")) { ST.np = Math.max(1, Math.round(nb("pq-np")) || ST.np); }
     var bad = [], nv = $("niv-sel"), lv = ["RDC", "R+1", "R+2", "R+3", "R+4", "R+5", "R+6"], H = ST.H, i, terr = $("pq-toit").value === "t", po = nb("pq-po"), fe = nb("pq-fe"), N = ST.N, L2 = ST.Pe + ST.Pi;
     var cc = $("pq-dal").value === "c", dp = Math.min(ST.W, ST.D), dg = Math.max(ST.W, ST.D), bl = nb("pq-bl"), bp = nb("pq-bp"), vl = nb("pq-vl"), vp = nb("pq-vp");
-    var oA = fe * 1.44 + Math.min(2, po) * 1.9, oC = ST.nd * 1.9, oB = Math.max(0, po - 2 - ST.nd) * 1.9, Pb = Math.max(0, ST.Pi - ST.Ld);
+    var oA = 0, oC = 0, oB = 0 /* ouvertures non déduites : elles couvrent les pertes */, Pb = Math.max(0, ST.Pi - ST.Ld);
     function t(nom, ok) { if (!ok) { bad.push(nom); } }
     function dalle(l, ww, dd, tag) {
       t(tag + "dalle", cc ? poste("dalle", "corps creux", [[Math.min(ww, dd), Math.max(ww, dd), null, null, null, null]], { g: 1 }) : poste("dalle", "dalle pleine", [[1, ww, dd, 0.12]], { fer: 60, cf: 1 }));
@@ -3455,7 +3455,7 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   var sec = document.createElement("section"); sec.className = "panel"; sec.id = "as";
   sec.innerHTML =
     '<h2>👷 Assistant BatiCalc</h2>' +
-    '<p class="aide">Décrivez votre projet de maison avec vos mots. L\'assistant pose des questions et répond. Les valeurs trouvées s\'affichent ci-dessous : vous les vérifiez et les corrigez avant de remplir le formulaire.</p>' +
+    '<p class="aide">Dites ce que vous voulez chiffrer : une maison complète, une fondation, les murs d\'une pièce, une dalle... L\'assistant pose des questions simples, une à la fois, et remplit les cases. Vous vérifiez, puis vous cliquez sur Calculer.</p>' +
     '<div id="as-log" aria-live="polite"></div>' +
     '<div id="as-card"></div>' +
     '<textarea id="as-txt" rows="2" placeholder="Écrivez ou dictez votre message..."></textarea>' +
@@ -3482,7 +3482,7 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     var d = document.createElement("div"); d.className = "as-b " + (qui === "u" ? "as-u" : "as-a") + (attente ? " as-w" : "");
     d.textContent = t; log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
   }
-  bulle("a", "Bonjour 👋 Je suis l'assistant BatiCalc. Parlez-moi de votre projet : la taille de votre terrain, le nombre de chambres, d'étages... Vous pourrez tout vérifier avant le calcul.");
+  bulle("a", "Bonjour 👋 Je suis l'assistant BatiCalc. Que voulez-vous chiffrer ? Une maison complète, une fondation, les murs d'une pièce, une dalle, un escalier... Je vous poserai des questions simples et je remplirai les cases pour vous. Vous vérifierez avant de calculer.");
 
   /* ---- valeurs proposées ---- */
   var CH = [
@@ -3561,16 +3561,100 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     window.scrollTo(0, 0);
   }
 
+  /* ---- guide par rubrique : l'assistant choisit le type et remplit les cases des onglets existants (sans rien calculer) ---- */
+  var RUBS = ["fond", "elev", "dalle", "coff", "escl", "charp", "enduit"], derniere = "", ongletRef = "", suiteN = 0;
+  function evt(el, n) { el.dispatchEvent(new Event(n, { bubbles: true })); }
+  function ongletActif() { var b = nav.querySelector("button.on"); return b ? b.getAttribute("data-tab") : ""; }
+  function nomOnglet(r) { var b = nav.querySelector('[data-tab="' + r + '"]'); return b ? b.textContent.replace(/^[^A-Za-zÀ-ÿ]+/, "").trim() : r; }
+  function opts(sel, max) { var o = [], i; for (i = 0; i < sel.options.length && i < (max || 25); i++) { o.push({ i: i, nom: sel.options[i].textContent.trim().slice(0, 80) }); } return o; }
+  function libelle(id) { var l = document.querySelector('label[for="' + id + '"]'); return l ? l.textContent.replace(/\s+/g, " ").trim().slice(0, 60) : id; }
+  function lireChamps(r) {
+    var f = $("form-" + r), out = [], l, i, e, o, j;
+    if (!f) { return out; }
+    l = f.querySelectorAll("input, select");
+    for (i = 0; i < l.length && out.length < 40; i++) {
+      e = l[i]; if (!e.id || e.type === "checkbox") { continue; }
+      o = { id: e.id, lib: libelle(e.id), val: String(e.value).slice(0, 20) };
+      if (e.tagName === "SELECT") { o.choix = []; for (j = 0; j < e.options.length && j < 12; j++) { o.choix.push({ v: e.options[j].value, nom: e.options[j].textContent.trim().slice(0, 60) }); } }
+      out.push(o);
+    }
+    return out;
+  }
+  function contexte() {
+    var c = { rubriques: {}, particulier_disponible: !!(esqTab && esqTab.style.display !== "none") }, act = ongletActif(), ra;
+    RUBS.forEach(function (r) {
+      var typ = $("typ-" + r), sel = $("sel-" + r); if (!sel) { return; }
+      c.rubriques[r] = { nom: nomOnglet(r), types: typ ? opts(typ) : [], type_i: typ ? typ.selectedIndex : null };
+    });
+    ra = (act !== ongletRef && RUBS.indexOf(act) >= 0) ? act : (derniere || (RUBS.indexOf(act) >= 0 ? act : ""));
+    if (ra && $("sel-" + ra)) {
+      c.ouvert = { rub: ra, type_i: $("typ-" + ra) ? $("typ-" + ra).selectedIndex : null, element_i: $("sel-" + ra).selectedIndex, elements: opts($("sel-" + ra), 40), champs: lireChamps(ra) };
+    }
+    return c;
+  }
+  function empreinte(r) {
+    var f = $("form-" + r), o = [], i, l;
+    if (f) { l = f.querySelectorAll("input, select"); for (i = 0; i < l.length; i++) { o.push(l[i].id); } }
+    return ($("typ-" + r) ? $("typ-" + r).selectedIndex : "") + "|" + $("sel-" + r).selectedIndex + "|" + o.join(",");
+  }
+  function appliquerAction(a) {
+    var r = String(a.rub || ""), faits = [], avant, typ, el, i, ch, ids, frm;
+    if (RUBS.indexOf(r) < 0 || !$("sel-" + r)) { return { faits: [], rebuild: false, rub: "" }; }
+    avant = empreinte(r); typ = $("typ-" + r); el = $("sel-" + r);
+    i = parseInt(a.type_index, 10);
+    if (typ && !isNaN(i) && i >= 0 && i < typ.options.length && i !== typ.selectedIndex) { typ.selectedIndex = i; evt(typ, "change"); }
+    i = parseInt(a.element_index, 10);
+    if (!isNaN(i) && i >= 0 && i < el.options.length && i !== el.selectedIndex) { el.selectedIndex = i; evt(el, "change"); }
+    ch = a.champs && typeof a.champs === "object" ? a.champs : {}; frm = $("form-" + r);
+    ids = Object.keys(ch).filter(function (id) { return id.indexOf(r + "-") === 0; }).slice(0, 40);
+    function poser(id) {
+      var e = $(id), v = String(ch[id]).trim(), j, ok = false;
+      if (!e || !frm || !frm.contains(e) || e.type === "checkbox") { return; }
+      if (e.tagName === "SELECT") {
+        for (j = 0; j < e.options.length; j++) { if (e.options[j].value === v) { ok = true; } }
+        if (!ok) { return; }
+        e.value = v; evt(e, "change");
+      } else {
+        if (!/^\d+(?:[.,]\d+)?$/.test(v)) { return; }
+        e.value = v.replace(".", ","); evt(e, "input"); evt(e, "change");
+      }
+      faits.push(libelle(id));
+    }
+    ids.filter(function (id) { var e = $(id); return e && e.tagName === "SELECT"; }).forEach(poser);
+    ids.filter(function (id) { var e = $(id); return !e || e.tagName !== "SELECT"; }).forEach(poser);
+    derniere = r; ongletRef = ongletActif();
+    if (faits.length && $("form-" + r)) {
+      var b = $("as-b-" + r);
+      if (!b) { b = document.createElement("div"); b.id = "as-b-" + r; b.style.cssText = "margin:10px 0;padding:10px 12px;border:2px solid #16a34a;border-radius:10px;background:#f1faf4;color:#14301f;font-size:15px"; $("form-" + r).parentNode.insertBefore(b, $("form-" + r)); }
+      b.textContent = "✅ L'assistant a rempli : " + faits.join(", ") + ". Vérifiez chaque valeur, corrigez si besoin, puis cliquez sur « Calculer » et « Ajouter au devis ». Rien n'est calculé automatiquement.";
+    }
+    return { faits: faits, rebuild: empreinte(r) !== avant, rub: r };
+  }
+  function boutonFormulaire(r, faits) {
+    var d = document.createElement("div"), bt = document.createElement("button");
+    d.className = "as-b as-a";
+    d.appendChild(document.createTextNode(faits.length ? "✅ Cases remplies : " + faits.join(", ") + "." : "📂 Le formulaire « " + nomOnglet(r) + " » est ouvert."));
+    d.appendChild(document.createElement("br"));
+    bt.type = "button"; bt.className = "btn bleu"; bt.textContent = "📋 Voir le formulaire";
+    bt.addEventListener("click", function () {
+      if (typeof fermerPop === "function") { fermerPop(); }
+      var t = nav.querySelector('[data-tab="' + r + '"]'); if (t) { t.click(); }
+      setTimeout(function () { var f = $("form-" + r); if (f && f.scrollIntoView) { f.scrollIntoView({ block: "start" }); } }, 80);
+    });
+    d.appendChild(bt); log.appendChild(d); log.scrollTop = log.scrollHeight;
+  }
+
   /* ---- envoi ---- */
-  function envoyer() {
-    var t = txt.value.trim(); if (!t || occupe) { return; }
-    if (navigator.onLine === false) { msg.textContent = "📵 Vous êtes hors ligne. L'assistant a besoin d'internet : reconnectez-vous puis renvoyez votre message (il est conservé)."; return; }
-    if (ecoute && rec) { try { rec.stop(); } catch (e) {} }
-    hist.push({ role: "user", content: t }); bulle("u", t); txt.value = "";
-    occupe = true; send.disabled = true; msg.textContent = "";
-    var att = bulle("a", "…", true);
-    var h = hist.slice(-MAXH); if (h.length && h[0].role !== "user") { h = h.slice(1); }
-    fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: h }) })
+  var MSG_SUITE = "[Message automatique de BatiCalc : le formulaire vient de s'ouvrir ou de changer, ses cases sont dans le contexte. Remplis maintenant les cases dont j'ai déjà donné la valeur, ou pose-moi la prochaine question.]";
+  function fusion(h) {
+    var o = [];
+    h.forEach(function (m) { if (o.length && o[o.length - 1].role === m.role) { o[o.length - 1] = { role: m.role, content: o[o.length - 1].content + "\n" + m.content }; } else { o.push({ role: m.role, content: m.content }); } });
+    if (o.length && o[0].role !== "user") { o = o.slice(1); }
+    return o;
+  }
+  function tour(suite, att) {
+    var h = fusion(hist.slice(-MAXH).concat(suite ? [{ role: "user", content: MSG_SUITE }] : []));
+    return fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: h, contexte: contexte(), suite: !!suite }) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, code: r.status, d: d || {} }; }); })
       .then(function (x) {
         if (!x.ok) {
@@ -3582,9 +3666,23 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
         var nv = x.d.champs && typeof x.d.champs === "object" ? x.d.champs : {};
         CH.forEach(function (def) { if (nv[def[0]] !== undefined && nv[def[0]] !== null) { var v = nettoyer(def, nv[def[0]]); if (v !== null) { champs[def[0]] = v; } } });
         dessinerCarte(x.d.pret === true); log.scrollTop = log.scrollHeight;
-      })
+        var ac = x.d.action && typeof x.d.action === "object" ? x.d.action : null, res = null;
+        if (ac) { res = appliquerAction(ac); if (res.rub && (res.faits.length || res.rebuild)) { boutonFormulaire(res.rub, res.faits); } }
+        if (res && res.rebuild && suiteN < 2) { suiteN++; return tour(true, bulle("a", "…", true)); }
+      });
+  }
+  function envoyer() {
+    var t = txt.value.trim(); if (!t || occupe) { return; }
+    if (navigator.onLine === false) { msg.textContent = "📵 Vous êtes hors ligne. L'assistant a besoin d'internet : reconnectez-vous puis renvoyez votre message (il est conservé)."; return; }
+    if (ecoute && rec) { try { rec.stop(); } catch (e) {} }
+    hist.push({ role: "user", content: t }); bulle("u", t); txt.value = "";
+    occupe = true; send.disabled = true; msg.textContent = ""; suiteN = 0;
+    var att = bulle("a", "…", true), nbAvant = hist.length;
+    tour(false, att)
       .catch(function (er) {
-        att.remove(); hist.pop(); txt.value = t;
+        var vide = log.querySelectorAll(".as-w"), k;
+        for (k = 0; k < vide.length; k++) { vide[k].remove(); }
+        if (hist.length === nbAvant) { hist.pop(); txt.value = t; }
         msg.textContent = er && er.serveur && er.message ? er.message : "Problème de réseau : l'assistant n'a pas pu être joint. Vérifiez votre connexion internet puis réessayez (votre message est conservé).";
       })
       .then(function () { occupe = false; send.disabled = false; });
@@ -3660,5 +3758,154 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
 </script>
 <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
 <script defer src="/_vercel/insights/script.js"></script>
+<script>
+/* ===== Devis complet à partir d'un plan de fondation ===== */
+(function () {
+  "use strict";
+  function $(i) { return document.getElementById(i); }
+  var go = $("pl-go"), base = window.__bcPlan;
+  if (!go || !base) { return; }
+  function chk(id, lab, on) { return '<label style="display:block"><input type="checkbox" id="' + id + '"' + (on ? " checked" : "") + "> " + lab + "</label>"; }
+  var copies = [["pl-niv", "Nombre de niveaux"], ["pl-toit", "Toiture"], ["pl-cov", "Couverture (si charpente)"]];
+  $("pl-out").insertAdjacentHTML("afterend",
+    '<div id="fi-bloc" style="display:none"><h3>Devis complet à partir des 3 plans</h3><p class="note" id="fi-manque"></p>' +
+    copies.map(function (c) { return '<label for="fi-' + c[0] + '">' + c[1] + '</label><select id="fi-' + c[0] + '">' + $(c[0]).innerHTML + '</select>'; }).join("") +
+    chk("fi-end", "Enduit (crépissage) des murs", true) + chk("fi-pein", "Peinture", true) +
+    chk("fi-gran", "Revêtement granulaire de façade", false) + chk("fi-sol", "Carreaux au sol", true) +
+    chk("fi-mur", "Carreaux aux murs des douches", true) + chk("fi-fp", "Faux plafond", false) +
+    '<button type="button" class="btn" id="fi-go" style="background:#16a34a;box-shadow:0 3px 0 #166534">Faire le devis complet</button><p class="note" id="fi-msg"></p></div>');
+  $("pl-dv").hidden = true; $("pl-dv").style.visibility = "hidden"; $("pl-dv").style.position = "absolute";
+  copies.forEach(function (c) { $("fi-" + c[0]).addEventListener("change", function () { met(c[0], this.value); }); });
+
+  var mode = "pl-go";
+  go.addEventListener("click", function () { mode = "pl-go"; });
+  $("pl-lib").addEventListener("click", function () { mode = "pl-lib"; });
+  new MutationObserver(function () {
+    var pret = !!$("pl-out").querySelector("svg");
+    $("fi-bloc").style.display = pret ? "block" : "none";
+    if (!pret) { return; }
+    copies.forEach(function (c) { $("fi-" + c[0]).value = $(c[0]).value; });
+    var m = $("pl-ia-msg").textContent.match(/À compléter : [^.]*\./);
+    $("fi-manque").textContent = (m ? m[0] + " " : "") + "Vérifiez ces informations avant de lancer le devis.";
+  }).observe($("pl-out"), { childList: true });
+
+  /* Nouveau fichier : on efface l'ancien plan et on lance la lecture IA */
+  $("pl-file").addEventListener("change", function () {
+    $("pl-out").innerHTML = ""; $("pl-msg").textContent = "";
+    ["pl-X", "pl-Y"].forEach(function (id) { $(id).value = $(id).defaultValue; delete $(id).dataset.ok; });
+    if (this.files[0] && !$("pl-ia").disabled) { $("pl-ia").click(); }
+  });
+
+  /* Empêche un devis fait avec les portées d'exemple */
+  ["pl-X", "pl-Y"].forEach(function (id) { $(id).addEventListener("input", function () { this.dataset.ok = "1"; }); });
+  $("fi-go").addEventListener("click", function () {
+    var m = $("fi-msg");
+    var lu = function (e) { return e.dataset.ok === "1" || e.value !== e.defaultValue; };
+    if (mode === "pl-go" && (!lu($("pl-X")) || !lu($("pl-Y")))) { m.textContent = "Il manque les portées entre axes de votre plan (horizontales et verticales) : complétez-les dans les questions."; return; }
+    $(mode).click(); $("pl-dv").click();
+    m.textContent = $("pl-msg").textContent;
+  });
+
+  function met(id, v) { var e = $(id); if (e) { e.value = String(v); e.dispatchEvent(new Event("change", { bubbles: true })); } }
+  function ajoute(r) { var g = $("go-" + r), a = $("add-" + r); if (!g || !a) { return false; } g.click(); if (a.disabled) { return false; } a.click(); return true; }
+  function rev(debut, S, type) {
+    var s = $("rv-el"), i;
+    if (!s) { return false; }
+    for (i = 0; i < s.options.length; i++) {
+      if (s.options[i].text.indexOf(debut) === 0) {
+        s.selectedIndex = i; s.dispatchEvent(new Event("change", { bubbles: true }));
+        met("rv-S", Math.round(S * 10) / 10);
+        if (type) { met("rv-ty", type); }
+        return ajoute("rev");
+      }
+    }
+    return false;
+  }
+  function enduit(S) {
+    if (!$("sel-enduit")) { return false; }
+    met("sel-enduit", 0); met("enduit-S", Math.round(S * 10) / 10); met("enduit-e", 1.5);
+    return ajoute("enduit");
+  }
+  window.__bcPlan = function (st) {
+    var msg = base(st), nv = $("niv-sel"), bad = {}, i;
+    var sol = st.W * st.D, facade = st.Pe * st.H, murs = (2 * st.Pe + 2 * st.Pi) * st.H;
+    function t(nom, ok) { if (!ok) { bad[nom] = 1; } }
+    for (i = 0; i < st.N; i++) {
+      if (nv && nv.options[i]) { nv.selectedIndex = i; nv.dispatchEvent(new Event("change", { bubbles: true })); }
+      if ($("fi-end").checked) { t("enduit", enduit(murs)); }
+      /* façade granulaire : la peinture ne couvre alors pas l'extérieur */
+      if ($("fi-pein").checked) { t("peinture", rev("Peinture", $("fi-gran").checked ? murs - facade : murs)); }
+      if ($("fi-gran").checked) { t("revêtement granulaire", rev("Enduit de finition", facade, "8")); }
+      if ($("fi-sol").checked) { t("carreaux au sol", rev("Carrelage de sol", sol)); }
+      if ($("fi-mur").checked && st.nd > 0) { t("carreaux muraux", rev("Carrelage mural", st.nd * 14)); }
+      if ($("fi-fp").checked) { t("faux plafond", rev("Faux plafond", sol)); }
+    }
+    if (nv) { nv.selectedIndex = 0; nv.dispatchEvent(new Event("change", { bubbles: true })); }
+    $("tabs").querySelector('[data-tab="devis"]').click();
+    var k = Object.keys(bad);
+    return msg + (k.length ? " Finitions non ajoutées : " + k.join(", ") + "." : "");
+  };
+})();
+</script>
+<script>
+/* ===== Chaque plan sur son propre format ===== */
+(function () {
+  "use strict";
+  function $(i) { return document.getElementById(i); }
+  var out = $("pl-out");
+  if (!out) { return; }
+  var NOMS = { fondation: "PLAN DE FONDATION", distribution: "PLAN DE DISTRIBUTION", coffrage: "PLAN DE COFFRAGE" };
+  out.insertAdjacentHTML("beforebegin", '<label for="fp-src">Plan que vous avez téléversé</label><select id="fp-src"><option value="">Aucun : générer les 3 plans</option><option value="fondation">Plan de fondation</option><option value="distribution">Plan de distribution</option><option value="coffrage">Plan de coffrage</option></select>');
+  out.insertAdjacentHTML("afterend", '<div id="fp-liste"></div>');
+  out.style.display = "none";
+
+  function taille(svg) { var v = svg.getAttribute("viewBox").split(" "); return [+v[2], +v[3]]; }
+  function imprimer(svg, titre) {
+    var t = taille(svg), w = window.open("", "_blank");
+    if (!w) { $("pl-msg").textContent = "Autorisez les fenêtres pour ce site puis recommencez."; return; }
+    w.opener = null;
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + titre + '</title><style>@page{size:A4 ' + (t[0] > t[1] ? "landscape" : "portrait") + ';margin:8mm}body{margin:0}svg{width:100%!important;height:auto;max-height:96vh;border:0!important;margin:0!important}</style></head><body>' + svg.outerHTML + "</body></html>");
+    w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 500);
+  }
+  function image(svg, nom) {
+    var t = taille(svg), c = svg.cloneNode(true), img = new Image();
+    c.setAttribute("width", t[0] * 2); c.setAttribute("height", t[1] * 2); c.removeAttribute("style");
+    img.onload = function () {
+      var k = document.createElement("canvas"); k.width = t[0] * 2; k.height = t[1] * 2;
+      var x = k.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, k.width, k.height); x.drawImage(img, 0, 0);
+      k.toBlob(function (b) { var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nom + ".png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); });
+    };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(c));
+  }
+  function bouton(lab, f) { var b = document.createElement("button"); b.type = "button"; b.className = "btn bleu"; b.textContent = lab; b.addEventListener("click", f); return b; }
+  function afficher() {
+    var L = $("fp-liste"), src = $("fp-src").value;
+    L.innerHTML = ""; $("pl-pdf").style.display = "none";
+    var plans = Array.prototype.filter.call(out.querySelectorAll("svg"), function (s) {
+      /* on ne régénère pas le plan de départ (le rez-de-chaussée) ; les plans d'étage restent */
+      return !src || s.textContent.indexOf(NOMS[src]) < 0 || s.textContent.indexOf("ÉTAGE") >= 0;
+    });
+    plans.forEach(function (s, i) {
+      var titre = (Object.keys(NOMS).filter(function (k) { return s.textContent.indexOf(NOMS[k]) >= 0; })[0] || "plan");
+      var etage = s.textContent.indexOf("ÉTAGE") >= 0 ? " étage" : "";
+      var bloc = document.createElement("div"), h = document.createElement("h3"), copie = s.cloneNode(true);
+      bloc.style.cssText = "border:2px solid #0f4c9c;border-radius:12px;padding:10px;margin:22px 0;background:#fff";
+      h.textContent = "Plan " + (i + 1) + " sur " + plans.length + " : " + titre + etage;
+      var nom = "plan-" + (i + 1) + "-" + titre + (etage ? "-etage" : "");
+      bloc.appendChild(h); bloc.appendChild(copie);
+      bloc.appendChild(bouton("Imprimer / PDF de ce plan", function () { imprimer(copie, nom); }));
+      bloc.appendChild(bouton("Télécharger l'image de ce plan", function () { image(copie, nom); }));
+      L.appendChild(bloc);
+    });
+  }
+  new MutationObserver(function () {
+    var m = $("pl-ia-msg").textContent.match(/^Plan lu \(([^)]*)\)/);
+    if (m) { $("fp-src").value = /fond/i.test(m[1]) ? "fondation" : /distr/i.test(m[1]) ? "distribution" : /coffr/i.test(m[1]) ? "coffrage" : ""; }
+    afficher();
+  }).observe(out, { childList: true });
+  $("fp-src").addEventListener("change", afficher);
+  $("pl-file").addEventListener("change", function () { $("fp-src").value = ""; });
+})();
+</script>
 </body>
 </html>
