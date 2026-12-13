@@ -153,7 +153,7 @@ module.exports = async (req, res) => {
     return ecrit(res, 400, { ok: false, erreur: "Format non pris en charge : JPEG, PNG, GIF, WebP ou PDF uniquement." });
   }
 
-  const systeme = "Tu es un lecteur de plans de construction. Réponds uniquement avec un objet json valide, sans texte autour, avec les clés : type_plan, nom, niveaux, fondation, axesX, axesY, semelle, poteau_cm, poutre_largeur_cm, poutre_hauteur_cm, dalle, mur_ext_cm, cloison_cm, hauteur, toiture, couverture, pieces, contour, confiance, champs_manquants. Exemple : {\"type_plan\":\"fondation\",\"niveaux\":\"R+1\",\"axesX\":[4,3.5],\"axesY\":[4,3],\"confiance\":0.7}. Lis les cotes en mètres et les sections en centimètres. Si une donnée est absente, laisse la clé vide ou mets-la dans champs_manquants. Ne devine pas une cote lue. Sois concis.";
+  const systeme = "Tu es un lecteur de plans de construction. Réponds uniquement avec un objet json valide, sans texte autour, avec les clés : type_plan, nom, niveaux, fondation, axesX, axesY, semelle, poteau_cm, poutre_largeur_cm, poutre_hauteur_cm, dalle, mur_ext_cm, cloison_cm, hauteur, toiture, couverture, pieces, contour, confiance, champs_manquants, rects. rects est obligatoire : la liste de TOUTES les pièces et vérandas du plan, chacune {\"nom\",\"x\",\"y\",\"l\",\"p\"} en mètres, origine en haut à gauche, x vers la droite, y vers le bas, mesurées d'axe en axe des murs à partir des cotes, pièces voisines jointives, noms différents (Chambre 1, Chambre 2) ; une pièce non rectangulaire se donne en plusieurs rectangles de même nom. Exemple : {\"type_plan\":\"fondation\",\"niveaux\":\"R+1\",\"axesX\":[4,3.5],\"axesY\":[4,3],\"confiance\":0.7}. Lis les cotes en mètres et les sections en centimètres. Si une donnée est absente, laisse la clé vide ou mets-la dans champs_manquants. Ne devine pas une cote lue. Sois concis.";
   const indication = String(corps.typePlan || "auto");
   const indice = /^[fdc]$/i.test(indication) ? indication.toLowerCase() : "";
   const texte = "Analyse ce plan" + (indice ? " (" + indice + ")" : "") + " et renvoie l'objet json demandé.";
@@ -199,7 +199,8 @@ module.exports = async (req, res) => {
       type_plan: n.donnees.type_plan,
       donnees: n.donnees,
       avertissements: n.avertissements,
-      champs_estimes: n.champs_estimes
+      champs_estimes: n.champs_estimes,
+      rects: Array.isArray(brut.rects) ? brut.rects.slice(0, 60) : []
     });
   } catch (e) {
     console.error("analyser-plan", e && e.message);
