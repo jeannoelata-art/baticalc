@@ -72,7 +72,7 @@ function limiteGratuiteAtteinte(req) {
 
 async function appelerDeepSeek(cleApi, messages) {
   const controller = new AbortController();
-  const minuteur = setTimeout(() => controller.abort(), 25000);
+  const minuteur = setTimeout(() => controller.abort(), 45000);
   try {
     const r = await fetch("https://api.deepseek.com/chat/completions", {
       method: "POST",
@@ -81,8 +81,9 @@ async function appelerDeepSeek(cleApi, messages) {
         model: MODELE,
         messages: messages,
         response_format: { type: "json_object" },
+        thinking: { type: "disabled" },
         temperature: 0.1,
-        max_tokens: 2400,
+        max_tokens: 8000,
         stream: false
       }),
       signal: controller.signal
@@ -92,7 +93,10 @@ async function appelerDeepSeek(cleApi, messages) {
       console.error("DeepSeek chat", r.status, j && j.error && j.error.message);
       return null;
     }
-    const contenu = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+    const choix = j && j.choices && j.choices[0];
+    const contenu = choix && choix.message && choix.message.content;
+    // Visible dans les journaux Vercel en cas de problème
+    console.log("DeepSeek réponse", choix && choix.finish_reason, String(contenu || "").slice(0, 500));
     return typeof contenu === "string" ? contenu.trim() : "";
   } catch (e) {
     console.error("DeepSeek indisponible", e && (e.name === "AbortError" || e.name === "TimeoutError") ? "timeout" : "réseau");
@@ -100,11 +104,12 @@ async function appelerDeepSeek(cleApi, messages) {
   } finally { clearTimeout(minuteur); }
 }
 
+// Garde seulement ce qui se trouve entre la première { et la dernière }
 function parserJson(contenu) {
-  let s = contenu.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-  if (!s) { return null; }
+  const a = contenu.indexOf("{"), b = contenu.lastIndexOf("}");
+  if (a < 0 || b <= a) { return null; }
   try {
-    const o = JSON.parse(s);
+    const o = JSON.parse(contenu.slice(a, b + 1));
     return o && typeof o === "object" && !Array.isArray(o) ? o : null;
   } catch (e) { return null; }
 }
@@ -148,7 +153,7 @@ module.exports = async (req, res) => {
     return ecrit(res, 400, { ok: false, erreur: "Format non pris en charge : JPEG, PNG, GIF, WebP ou PDF uniquement." });
   }
 
-  const systeme = "Tu es un lecteur de plans de construction. Réponds uniquement avec un objet json valide, sans texte autour, avec les clés : type_plan, nom, niveaux, fondation, axesX, axesY, semelle, poteau_cm, poutre_largeur_cm, poutre_hauteur_cm, dalle, mur_ext_cm, cloison_cm, hauteur, toiture, couverture, pieces, contour, confiance, champs_manquants. Exemple : {\"type_plan\":\"fondation\",\"niveaux\":\"R+1\",\"axesX\":[4,3.5],\"axesY\":[4,3],\"confiance\":0.7}. Lis les cotes en mètres et les sections en centimètres. Si une donnée est absente, laisse la clé vide ou mets-la dans champs_manquants. Ne devine pas une cote lue.";
+  const systeme = "Tu es un lecteur de plans de construction. Réponds uniquement avec un objet json valide, sans texte autour, avec les clés : type_plan, nom, niveaux, fondation, axesX, axesY, semelle, poteau_cm, poutre_largeur_cm, poutre_hauteur_cm, dalle, mur_ext_cm, cloison_cm, hauteur, toiture, couverture, pieces, contour, confiance, champs_manquants. Exemple : {\"type_plan\":\"fondation\",\"niveaux\":\"R+1\",\"axesX\":[4,3.5],\"axesY\":[4,3],\"confiance\":0.7}. Lis les cotes en mètres et les sections en centimètres. Si une donnée est absente, laisse la clé vide ou mets-la dans champs_manquants. Ne devine pas une cote lue. Sois concis.";
   const indication = String(corps.typePlan || "auto");
   const indice = /^[fdc]$/i.test(indication) ? indication.toLowerCase() : "";
   const texte = "Analyse ce plan" + (indice ? " (" + indice + ")" : "") + " et renvoie l'objet json demandé.";
@@ -210,3 +215,6 @@ module.exports = async (req, res) => {
     }
   }
 };
+
+// Laisse à l'IA le temps de répondre sur Vercel
+module.exports.config = { maxDuration: 60 };
