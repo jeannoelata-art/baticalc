@@ -3390,6 +3390,46 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     else if (bf !== "0") { warn.push("Balcon ignoré : bâtiment de plain-pied."); }
     renderLibre(ex0, ex1, N, dmax, warn);
   });
+  /* ===== Plans fidèles : générés à partir des pièces lues sur le plan ===== */
+  window.__bcReel = function () {
+    var z = $("re-txt"), msg = $("pl-msg"), L = [], xs = [], ys = [], i, j;
+    String(z.value).split("\n").forEach(function (l) { var q = l.split(";"), v = q.slice(1).map(function (t) { return parseFloat(t.replace(",", ".")); }); if (v.length === 4 && v.every(isFinite) && v[2] > 0 && v[3] > 0) { L.push([q[0].trim(), v[0], v[1], v[0] + v[2], v[1] + v[3]]); } });
+    var B = L.filter(function (r) { return !/v[ée]randa|balcon|terrasse/i.test(r[0]); });
+    if (!B.length) { msg.textContent = "Liste des pièces vide ou mal écrite : Nom; x; y; largeur; profondeur"; return false; }
+    function axes(a) { var s = a.slice().sort(function (p, q) { return p - q; }), o = []; s.forEach(function (v) { if (!o.length || v - o[o.length - 1] > 0.2) { o.push(v); } }); return o; }
+    B.forEach(function (r) { xs.push(r[1], r[3]); ys.push(r[2], r[4]); }); xs = axes(xs); ys = axes(ys);
+    function cell(c, l) { if (c < 0 || l < 0 || c >= xs.length - 1 || l >= ys.length - 1) { return ""; } var x = (xs[c] + xs[c + 1]) / 2, y = (ys[l] + ys[l + 1]) / 2, k; for (k = 0; k < B.length; k++) { if (x > B[k][1] && x < B[k][3] && y > B[k][2] && y < B[k][4]) { return B[k][0]; } } return ""; }
+    var bord = {}, inter = [];
+    for (i = 0; i < xs.length - 1; i++) { for (j = 0; j < ys.length - 1; j++) {
+      var n = cell(i, j); if (!n) { continue; }
+      var x0 = xs[i], x1 = xs[i + 1], y0 = ys[j], y1 = ys[j + 1];
+      [[cell(i, j - 1), [x0, y0], [x1, y0]], [cell(i + 1, j), [x1, y0], [x1, y1]], [cell(i, j + 1), [x1, y1], [x0, y1]], [cell(i - 1, j), [x0, y1], [x0, y0]]].forEach(function (e, s) {
+        if (!e[0]) { bord[e[1]] = e; } else if (e[0] !== n && (s === 1 || s === 2)) { inter.push([Math.min(e[1][0], e[2][0]), Math.min(e[1][1], e[2][1]), Math.max(e[1][0], e[2][0]), Math.max(e[1][1], e[2][1])]); }
+      });
+    } }
+    var k0 = Object.keys(bord)[0], e = bord[k0], poly = [], g = 0;
+    while (e && g++ < 500) { poly.push(e[1]); delete bord[e[1]]; e = bord[e[2]]; }
+    poly = poly.filter(function (p, k) { var a = poly[(k + poly.length - 1) % poly.length], b = poly[(k + 1) % poly.length]; return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1])); });
+    /* cloisons alignées : on les fusionne */
+    var M = [];
+    [0, 1].forEach(function (d) { inter.filter(function (s) { return d ? s[0] === s[2] : s[1] === s[3]; }).sort(function (a, b) { return a[1 - d] - b[1 - d] || a[d ? 1 : 0] - b[d ? 1 : 0]; }).forEach(function (s) { var t = M[M.length - 1], a = d ? 1 : 0; if (t && t[1 - d] === s[1 - d] && t[3 - d] === s[3 - d] && Math.abs(t[a + 2] - s[a]) < 0.01) { t[a + 2] = s[a + 2]; } else { M.push(s.slice()); } }); });
+    var vus = {}, rooms = [];
+    B.forEach(function (r) { if (!vus[r[0]]) { vus[r[0]] = 1; rooms.push([r[0], (r[1] + r[3]) / 2, (r[2] + r[4]) / 2]); } });
+    /* véranda ou balcon : collé au côté où se trouve le bâtiment (haut, bas, gauche ou droite) */
+    function dans(x, y) { return B.some(function (r) { return x > r[1] && x < r[3] && y > r[2] && y < r[4]; }); }
+    var ann = L.filter(function (r) { return B.indexOf(r) < 0; }).map(function (r) {
+      var l = r[3] - r[1], h = r[4] - r[2], cx = (r[1] + r[3]) / 2, cy = (r[2] + r[4]) / 2;
+      var H = [[dans(cx, r[4] + 0.3), r[1], r[4], r[3], r[4], -1, h], [dans(cx, r[2] - 0.3), r[1], r[2], r[3], r[2], 1, h]];
+      var V = [[dans(r[3] + 0.3, cy), r[3], r[2], r[3], r[4], 1, l], [dans(r[1] - 0.3, cy), r[1], r[2], r[1], r[4], -1, l]];
+      var c = (l >= h ? H.concat(V) : V.concat(H)).filter(function (q) { return q[0]; })[0];
+      return c ? { t: /balcon/i.test(r[0]) ? "balcon" : "veranda", f: "rect", x1: c[1], y1: c[2], x2: c[3], y2: c[4], s: c[5], d: c[6] } : null;
+    }).filter(Boolean);
+    var N = Math.round(num("pl-niv", 1)), ex = { nm: "Plan lu", k: 1, o: poly, i: M, r: rooms, a: ann };
+    renderLibre(ex, N > 1 ? ex : null, N, num("pl-dmax", 4), []);
+    window.__bcReelActif = true;
+    return true;
+  };
+
   function devisLibre() {
     var L = LIBRE, ex = L.ex, R = L.R, N = Math.min(7, Math.max(1, L.N)), msg = $("pl-msg"), poly = ex.o, i, per = 0, ar = 0, y0 = 1e9, y1 = -1e9, Pi = 0, nd = 0, ht = num("pl-ht", 3);
     if (L.N > 7) { msg.textContent = "Le devis automatique va jusqu'à R+6. Au-delà, une étude de structure est nécessaire : faites le devis par parties dans les onglets."; return; }
@@ -3801,8 +3841,9 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   $("fi-go").addEventListener("click", function () {
     var m = $("fi-msg");
     var lu = function (e) { return e.dataset.ok === "1" || e.value !== e.defaultValue; };
-    if (mode === "pl-go" && (!lu($("pl-X")) || !lu($("pl-Y")))) { m.textContent = "Il manque les portées entre axes de votre plan (horizontales et verticales) : complétez-les dans les questions."; return; }
-    $(mode).click(); $("pl-dv").click();
+    if (!window.__bcReelActif && mode === "pl-go" && (!lu($("pl-X")) || !lu($("pl-Y")))) { m.textContent = "Il manque les portées entre axes de votre plan (horizontales et verticales) : complétez-les dans les questions."; return; }
+    if (window.__bcReelActif) { window.__bcReel(); } else { $(mode).click(); }
+    $("pl-dv").click();
     m.textContent = $("pl-msg").textContent;
   });
 
@@ -3881,12 +3922,13 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   function afficher() {
     var L = $("fp-liste"), src = $("fp-src").value;
     L.innerHTML = ""; $("pl-pdf").style.display = "none";
+    function est(s, k) { return Array.prototype.some.call(s.querySelectorAll("text"), function (t) { return t.textContent.trim().indexOf(NOMS[k]) === 0; }); }
     var plans = Array.prototype.filter.call(out.querySelectorAll("svg"), function (s) {
       /* on ne régénère pas le plan de départ (le rez-de-chaussée) ; les plans d'étage restent */
-      return !src || s.textContent.indexOf(NOMS[src]) < 0 || s.textContent.indexOf("ÉTAGE") >= 0;
+      return !src || !est(s, src) || s.textContent.indexOf("ÉTAGE") >= 0;
     });
     plans.forEach(function (s, i) {
-      var titre = (Object.keys(NOMS).filter(function (k) { return s.textContent.indexOf(NOMS[k]) >= 0; })[0] || "plan");
+      var titre = (Object.keys(NOMS).filter(function (k) { return est(s, k); })[0] || "plan");
       var etage = s.textContent.indexOf("ÉTAGE") >= 0 ? " étage" : "";
       var bloc = document.createElement("div"), h = document.createElement("h3"), copie = s.cloneNode(true);
       bloc.style.cssText = "border:2px solid #0f4c9c;border-radius:12px;padding:10px;margin:22px 0;background:#fff";
@@ -3900,11 +3942,33 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   }
   new MutationObserver(function () {
     var m = $("pl-ia-msg").textContent.match(/^Plan lu \(([^)]*)\)/);
-    if (m) { $("fp-src").value = /fond/i.test(m[1]) ? "fondation" : /distr/i.test(m[1]) ? "distribution" : /coffr/i.test(m[1]) ? "coffrage" : ""; }
+    if (m) { $("fp-src").value = /^f/i.test(m[1]) ? "fondation" : /^d/i.test(m[1]) ? "distribution" : /^c/i.test(m[1]) ? "coffrage" : ""; }
     afficher();
   }).observe(out, { childList: true });
   $("fp-src").addEventListener("change", afficher);
   $("pl-file").addEventListener("change", function () { $("fp-src").value = ""; });
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  function $(i) { return document.getElementById(i); }
+  var ia = $("pl-ia"), lus = null, f0 = window.fetch.bind(window);
+  if (!ia) { return; }
+  $("pl-ia-msg").insertAdjacentHTML("afterend", '<label for="re-txt">Pièces du plan (une par ligne : Nom; x; y; largeur; profondeur, en mètres depuis le coin en haut à gauche)</label><textarea id="re-txt" rows="9" style="width:100%"></textarea><button type="button" class="btn bleu" id="re-go">Générer les plans à partir de ces pièces</button>');
+  window.fetch = function (u, o) {
+    var p = f0(u, o);
+    if (String(u).indexOf("/api/analyser-plan") >= 0) { p.then(function (r) { r.clone().json().then(function (j) { lus = j.rects || null; }).catch(function () {}); }); }
+    return p;
+  };
+  new MutationObserver(function () {
+    if (ia.disabled || !lus || !lus.length) { return; }
+    $("re-txt").value = lus.map(function (r) { return [r.nom, r.x, r.y, r.l, r.p].join("; "); }).join("\n");
+    lus = null; window.__bcReel();
+  }).observe(ia, { attributes: true, attributeFilter: ["disabled"] });
+  $("re-go").addEventListener("click", function () { window.__bcReel(); });
+  ["pl-go", "pl-lib"].forEach(function (id) { $(id).addEventListener("click", function () { window.__bcReelActif = false; }); });
+  $("pl-file").addEventListener("change", function () { $("re-txt").value = ""; window.__bcReelActif = false; });
 })();
 </script>
 </body>
