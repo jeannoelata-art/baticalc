@@ -3975,17 +3975,27 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   function $(i) { return document.getElementById(i); }
   var ia = $("pl-ia"), lus = null, f0 = window.fetch.bind(window);
   if (!ia) { return; }
-  $("pl-ia-msg").insertAdjacentHTML("afterend", '<label for="re-txt">Pièces du plan (une par ligne : Nom; x; y; largeur; profondeur, en mètres depuis le coin en haut à gauche)</label><textarea id="re-txt" rows="9" style="width:100%"></textarea><button type="button" class="btn bleu" id="re-go">Générer les plans à partir de ces pièces</button>');
+  $("pl-ia-msg").insertAdjacentHTML("afterend", '<p class="note" id="re-etat" style="font-weight:bold">Lecture par pièces : version du 14/12.</p><label for="re-txt">Pièces du plan (une par ligne : Nom; x; y; largeur; profondeur, en mètres depuis le coin en haut à gauche)</label><textarea id="re-txt" rows="9" style="width:100%"></textarea><button type="button" class="btn bleu" id="re-go">Générer les plans à partir de ces pièces</button>');
   window.fetch = function (u, o) {
     var p = f0(u, o);
-    if (String(u).indexOf("/api/analyser-plan") >= 0) { p.then(function (r) { r.clone().json().then(function (j) { lus = j.rects || null; }).catch(function () {}); }); }
+    if (String(u).indexOf("/api/analyser-plan") >= 0) { p.then(function (r) { r.clone().json().then(function (j) { lus = j.ok ? (j.rects || []) : null; }).catch(function () {}); }); }
     return p;
   };
   new MutationObserver(function () {
-    if (ia.disabled || !lus || !lus.length) { return; }
+    if (ia.disabled || !lus) { return; }
+    if (!lus.length) {
+      lus = null; $("pl-out").innerHTML = ""; $("re-etat").textContent = "L'IA n'a pas renvoyé la liste des pièces : aucun plan n'est dessiné. Vérifiez que api/analyser-plan.js est la dernière version, ou remplissez la liste ci-dessous.";
+      return;
+    }
+    $("re-etat").textContent = lus.length + " pièces lues. Vérifiez la liste ci-dessous.";
     $("re-txt").value = lus.map(function (r) { return [r.nom, r.x, r.y, r.l, r.p].join("; "); }).join("\n");
     lus = null; window.__bcReel();
   }).observe(ia, { attributes: true, attributeFilter: ["disabled"] });
+  /* si la liste des pièces est remplie, le gros bouton ne dessine plus la grille */
+  $("pl-go").addEventListener("click", function (e) {
+    if (!$("re-txt").value.trim()) { return; }
+    e.stopImmediatePropagation(); window.__bcReel();
+  }, true);
   $("re-go").addEventListener("click", function () { window.__bcReel(); });
   ["pl-go", "pl-lib"].forEach(function (id) { $(id).addEventListener("click", function () { window.__bcReelActif = false; }); });
   $("pl-file").addEventListener("change", function () { $("re-txt").value = ""; window.__bcReelActif = false; });
