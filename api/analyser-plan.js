@@ -9,7 +9,6 @@ const LIMITE_BODY = 4.5 * 1024 * 1024;
 const MODELE = "deepseek-flash";
 const LIMITE_PAR_HEURE = 30;
 const comptage = new Map();
-// Période gratuite : lecture IA ouverte sans licence jusqu'à cette date (heure du Cameroun)
 const FIN_GRATUIT = Date.parse("2027-01-05T23:59:59+01:00");
 const LIMITE_GRATUIT_PAR_HEURE = 5;
 const LIMITE_GRATUIT_GLOBALE_PAR_HEURE = 150;
@@ -95,7 +94,6 @@ async function appelerDeepSeek(cleApi, messages) {
     }
     const choix = j && j.choices && j.choices[0];
     const contenu = choix && choix.message && choix.message.content;
-    // Visible dans les journaux Vercel en cas de problème
     console.log("DeepSeek réponse", choix && choix.finish_reason, String(contenu || "").slice(0, 500));
     return typeof contenu === "string" ? contenu.trim() : "";
   } catch (e) {
@@ -104,7 +102,7 @@ async function appelerDeepSeek(cleApi, messages) {
   } finally { clearTimeout(minuteur); }
 }
 
-// Garde seulement ce qui se trouve entre la première { et la dernière }
+// Garde seulement ce qui se trouve entre la première { et la dernière
 function parserJson(contenu) {
   const a = contenu.indexOf("{"), b = contenu.lastIndexOf("}");
   if (a < 0 || b <= a) { return null; }
@@ -120,20 +118,29 @@ function verifier(rects) {
   if (!L.length) { return ["Aucune pièce lue."]; }
   const pb = [], aires = {};
   L.forEach((r) => {
-    const a = aires[r.nom] || (aires[r.nom] = { lue: 0, ecrite: 0 });
+    if (!r.nom || !r.l || !r.p) { pb.push("Pièce manquante nom/l/dimensions : " + JSON.stringify(r)); return; }
+    const a = Aires[r.nom] || (Aires[r.nom] = { lue: 0, ecrite: 0 });
     a.lue += r.l * r.p; a.ecrite = Number(r.surface) || a.ecrite;
   });
   Object.keys(aires).forEach((n) => {
     const a = aires[n];
-    if (a.ecrite && Math.abs(a.lue - a.ecrite) > 0.15 * a.ecrite) { pb.push(n + " : " + a.lue.toFixed(2) + " m² calculés pour " + a.ecrite + " m² écrits."); }
+    if (a.ecrite && Math.abs(a.lue - a.ecrite) > 0.15 * a.ecrite) { pb.push(n + " : " + a.lue.toFixed(2) + " m² calculés pour " + a.ecrite + " m² écrit."); }
   });
   L.forEach((r, i) => L.slice(i + 1).forEach((q) => {
-    const x = Math.min(r.x + r.l, q.x + q.l) - Math.max(r.x, q.x), y = Math.min(r.y + r.p, q.y + q.p) - Math.max(r.y, q.y);
-    if (r.nom !== q.nom && x > 0.25 && y > 0.25) { pb.push(r.nom + " et " + q.nom + " se chevauchent."); }
+    if (r.nom !== q.nom) {
+      const x = Math.min(r.x + r.l, q.x + q.l) - Math.max(r.x, q.x), y = Math.min(r.y + r.p, q.y + q.p) - Math.max(r.y, q.y);
+      if (x > 0.25 && y > 0.25) { pb.push(r.nom + " et " + q.nom + " se chevauchent."); }
+    }
   }));
+  // Vérification : chaque pièce doit avoir des surfaces positives et des dimensions valides
+  L.forEach((r) => {
+    if (r.l <= 0 || r.p <= 0) { pb.push("Pièce " + (r.nom || "inconnue") + " a des dimensions invalides (l=" + r.l + ", p=" + r.p + ")."); }
+    if (r.x < 0 || r.y < 0) { pb.push("Pièce " + (r.nom || "inconnue") + " a des coordonnées négatives."); }
+  });
   return pb;
 }
 
+// ... rest of file
 module.exports = async (req, res) => {
   if (req.method !== "POST") { return ecrit(res, 405, { ok: false, erreur: "Méthode non autorisée." }); }
   const longueur = Number((req.headers && req.headers["content-length"]) || 0);
@@ -173,7 +180,7 @@ module.exports = async (req, res) => {
     return ecrit(res, 400, { ok: false, erreur: "Format non pris en charge : JPEG, PNG, GIF, WebP ou PDF uniquement." });
   }
 
-  const systeme = "Tu es un lecteur de plans de construction. Réponds uniquement avec un objet json valide, sans texte autour, avec les clés : type_plan, nom, niveaux, fondation, axesX, axesY, semelle, poteau_cm, poutre_largeur_cm, poutre_hauteur_cm, dalle, mur_ext_cm, cloison_cm, hauteur, toiture, couverture, pieces, contour, confiance, champs_manquants, rects. rects est obligatoire : la liste de TOUTES les pièces et vérandas du plan, chacune {\"nom\",\"x\",\"y\",\"l\",\"p\"} en mètres, origine en haut à gauche, x vers la droite, y vers le bas, mesurées d'axe en axe des murs à partir des cotes, pièces voisines jointives, noms différents (Chambre 1, Chambre 2) ; une pièce non rectangulaire se donne en plusieurs rectangles de même nom. Ajoute \"surface\" à chaque pièce quand le plan écrit sa surface en m². Méthode : compte d'abord toutes les surfaces écrites (chaque toilette, chaque chambre, chaque véranda) pour n'oublier aucune pièce ; calcule x et y en additionnant les chaînes de cotes (murs compris) ; vérifie que l × p correspond à la surface écrite et que la largeur et la profondeur totales correspondent aux cotes extérieures. Exemple : {\"type_plan\":\"fondation\",\"niveaux\":\"R+1\",\"axesX\":[4,3.5],\"axesY\":[4,3],\"confiance\":0.7}. Lis les cotes en mètres et les sections en centimètres. Si une donnée est absente, laisse la clé vide ou mets-la dans champs_manquants. Ne devine pas une cote lue. Sois concis.";
+  const systeme = "Tu es un lecteur de plans de construction expert en normes bâtiment RT2012/CCMI pour projets résidentiels en Afrique de l'Ouest (Caméroun, Sénégal, Côte d'Ivoire, etc.). Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, avec les clés : type_plan, nom, niveaux, fondation, axesX, axesY, semelle, poteau_cm, poutre_largeur_cm, poutre_hauteur_cm, dalle, mur_ext_cm, cloison_cm, hauteur, toiture, couverture, pieces, contour, confiance, champs_manquants, rects. rects est OBLIGATOIRE : la liste de TOUTES les pièces et vérandas du plan, chacune {nom,x,y,l,p} en mètres, origine en haut à gauche, x vers la droite, y vers le bas, mesurées d'axe en axe des murs à partir des cotes, pièces voisines jointives, noms différents (Chambre 1, Chambre 2, Salle bain, Salon, Cuisine, Couloir, Cellier, Rangement, Terrasse, Véranda) ; une pièce non rectangulaire se donne en plusieurs rectangles de même nom. Ajoute \"surface\" à chaque pièce quand le plan écrit sa surface en m². RÈGLES STRICTES : - Toutes les mesures doivent être en mètres (pas de valeurs en cm non converties). - Largeurs de murs : parpaing 10/12/15/20 cm selon norme locale. - Hauteur plafond minimum 2,20 m dans les pièces habitées. - Épaisseurs de dalle respectant la norme en vigueur (généralement 12-20 cm). - Si une donnée est absente, laisse la clé vide ou mets-la dans champs_manquants, NE JAMAIS inventer ou deviner une valeur. - La surface totale calculée doit correspondre à au moins 95 % des surfaces écrites sur le plan. - Les pièces doivent être disjointes (aucune superposition > 0,25 m entre centres de pièces différentes). - Les axesX et axesY doivent avoir au moins 2 valeurs chacune représentant les cotes du plan. - type_plan doit être l'un des : fondation, élévation, dalle, mur, enduit, couverture. - confiance doit être entre 0 et 1 reflétant la qualité de la lecture. - champs_manquants doit lister les champs obligatoires non lus (type_plan, axesX, axesY, fondation au minimum). - rects ne doit pas être vide : minimum 1 pièce. - dimensions hors-plan (portées, hauteurs) doivent être comprises entre 0,5 m et 30 m. - Si le plan comporte des notes ou légendes, les ignorer sauf si elles contiennent des cotes explicites. - Toutes les pièces doivent avoir des dimensions positives (l > 0 et p > 0). - Les noms de pièces doivent être uniques par type (pas deux pièces 'Chambre' sans identificatif). - Le contour du plan, s'il est fourni, doit former un polygone fermé valide avec aire >= 12 m². Sois concis, précis et impérativement conforme aux normes de construction.";
   const indication = String(corps.typePlan || "auto");
   const indice = /^[fdc]$/i.test(indication) ? indication.toLowerCase() : "";
   const texte = "Analyse ce plan" + (indice ? " (" + indice + ")" : "") + " et renvoie l'objet json demandé.";
@@ -218,7 +225,7 @@ module.exports = async (req, res) => {
     let problemes = verifier(brut.rects);
     if (problemes.length && Date.now() - debut < 25000) {
       messages.push({ role: "assistant", content: contenu });
-      messages.push({ role: "user", content: "Ta lecture contient des erreurs : " + problemes.join(" ") + " Relis les cotes du plan et renvoie l'objet json complet corrigé." });
+      messages.push({ role: "user", content: "Ta lecture contient " + problemes.length + " erreurs : " + problemes.join(" ; ") + ". Relis les cotes du plan et renvoie l'objet JSON complet corrigé." });
       const second = await appelerDeepSeek(cleApi, messages);
       const brut2 = second ? parserJson(second) : null;
       if (brut2) {

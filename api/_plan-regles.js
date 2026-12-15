@@ -8,6 +8,14 @@ const FONDATIONS = [
   [/isol[eé]e|semelle/i, "i"]
 ];
 
+const FONDATION_NORMES = {
+  "p": { epaisseur_min: 0.8, epaisseur_max: 2.0, comment: "Fondation par pieu : profondeur minimale selon type de sol" },
+  "r": { epaisseur_min: 0.5, epaisseur_max: 1.5, comment: "Radier : epaisseur minimale pour repartir les charges" },
+  "m": { epaisseur_min: 0.6, epaisseur_max: 2.0, comment: "Fondation mixte : combinaison pieu/radier" },
+  "l": { epaisseur_min: 0.5, epaisseur_max: 1.2, comment: "Filante/longrine : dimensions selon charge murale" },
+  "i": { epaisseur_min: 0.8, epaisseur_max: 2.5, comment: "Semelle isolée : largeur selon charge colonne/poteau" }
+};
+
 const AVERTISSEMENT_PRO = "Plans schématiques et indicatifs : à vérifier et valider par un professionnel avant tout chantier.";
 
 function nettoyerTexte(v, max) {
@@ -70,7 +78,7 @@ function fondationDepuis(v, estimes, avertissements) {
   for (let i = 0; i < FONDATIONS.length; i++) {
     if (FONDATIONS[i][0].test(s)) { return FONDATIONS[i][1]; }
   }
-  avertissements.push("Type de fondation non reconnu : à préciser dans le formulaire.");
+  avertissements.push("Type de fondation non reconnu : " + s + " - à préciser dans le formulaire.");
   return "";
 }
 
@@ -116,6 +124,30 @@ function validerContour(v) {
   }
   const aire = Math.abs(ar) / 2;
   return { points: points, aire: Math.round(aire * 100) / 100, valide: aire >= 12 };
+}
+
+function typePiece(nom) {
+  const s = nettoyerTexte(nom, 80).toLowerCase();
+  if (!s) return "";
+  if (/salle.*bain|bain|wc|toilet/.test(s)) return "salle_bain";
+  if (/cuisine|kit.chen/.test(s)) return "cuisine";
+  if (/salon|living|sitting/.test(s)) return "salon";
+  if (/couloir|hall|entree|entree/.test(s)) return "couloir";
+  if (/cellier|pantry|debarras|buanderie/.test(s)) return "cellier";
+  if (/terrasse|veranda/.test(s)) return "terrasse";
+  if (/garage|carport/.test(s)) return "garage";
+  if (/escalier|stairs/.test(s)) return "escalier";
+  return "";
+}
+
+function reglesDimensionPiece(nom, l, p) {
+  const avertissements = [];
+  const type = typePiece(nom);
+  if (l <= 0 || l > 30) { avertissements.push("Longueur " + l + " m hors norme pour pièce " + nom); }
+  if (p <= 0 || p > 30) { avertissements.push("Profondeur " + p + " m hors norme pour pièce " + nom); }
+  if (type === "chambre" && p < 2.5) { avertissements.push("Largeur chambre " + p + " m peut être étroite (minimum 2,50 m)."); }
+  if (type === "salle_bain" && l * p > 20) { avertissements.push("Salle de bain " + (l * p).toFixed(1) + " m² grande ; vérifier l'usage."); }
+  return avertissements;
 }
 
 function normaliser(brut, indice) {
@@ -199,6 +231,8 @@ module.exports = {
   reglesIndicatives: reglesIndicatives,
   nettoyerTexte: nettoyerTexte,
   validerContour: validerContour,
-  AVERTISSEMENT_PRO: AVERTISSEMENT_PRO
+  AVERTISSEMENT_PRO: AVERTISSEMENT_PRO,
+  FONDATION_NORMES: FONDATION_NORMES,
+  typePiece: typePiece,
+  reglesDimensionPiece: reglesDimensionPiece
 };
-  
