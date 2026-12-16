@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧱</text></svg>">
-<meta name="theme-color" content="#0f4c9c">
+<meta name="theme-color" content="#102a43">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta property="og:type" content="website">
@@ -85,57 +85,58 @@ ul,ol{padding-left:20px;line-height:1.7}
 footer{max-width:640px;margin:0 auto;padding:6px 12px 30px;font-size:12px;color:#566678;text-align:center}
 @media print{nav,.noprint,footer,header p{display:none !important}.panel{display:none !important}#devis{display:block !important;box-shadow:none}body{background:#fff}}
 
-/* ===== Apparence : bleu et orange ===== */
-body{background:#fff7ed;background-image:repeating-linear-gradient(0deg,rgba(15,76,156,.045) 0,rgba(15,76,156,.045) 1px,transparent 1px,transparent 30px),repeating-linear-gradient(90deg,rgba(15,76,156,.045) 0,rgba(15,76,156,.045) 1px,transparent 1px,transparent 60px)}
-header{background:#0f4c9c;background-image:linear-gradient(135deg,#0a2f6b 0%,#0f4c9c 60%,#1d6fd6 100%);padding:22px 14px 24px;border-bottom:5px solid #f97316}
-header h1{font-size:34px;letter-spacing:.5px}
-header h1 span{color:#ffa94d}
-header p{font-size:16px;opacity:1;margin:6px 0 0}
-header .badges{margin-top:6px}
-header .badges span{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);border-radius:20px;padding:4px 11px;margin:6px 3px 0;font-size:12.5px}
-nav{background:#fff;border-bottom:3px solid #f97316;box-shadow:0 3px 10px rgba(10,47,107,.12)}
-nav button{border-color:#0f4c9c;color:#0f4c9c;background:#fff}
-nav button.on{background:#f97316;border-color:#f97316;color:#fff}
-.panel{border-top:5px solid #f97316;border-radius:14px;box-shadow:0 5px 16px rgba(15,76,156,.14)}
-h2{color:#0f4c9c;font-size:22px}
-h3{color:#0f4c9c}
-.btn{background:#f97316;box-shadow:0 3px 0 #c2410c}
-.btn.bleu{background:#0f4c9c;box-shadow:0 3px 0 #0a2f6b}
-.btn.rouge{background:#b3261e;box-shadow:0 3px 0 #7f1d1d}
-.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #c2410c}
-input:focus,select:focus{outline:3px solid rgba(249,115,22,.4);border-color:#f97316}
-.info{background:#eaf2ff;border-color:#9dbbea}
-.res{background:#fff7ed;border-color:#fdba74}
-.res td{border-bottom:1px solid #fed7aa}
-.typ{background:#f4f8ff;border-color:#bcd0f2}
-table.dv th{background:#e1ecff}
-table.dv tr.pt td{background:#dbe7ff}
-table.dv tr.tot td{background:#fff1e0}
-table.dv tr.tg td{background:#0f4c9c}
-table.dvi td:first-child{background:#eaf2ff}
-.dvt{color:#0f4c9c}
-details{background:#f4f8ff;border-color:#bcd0f2}
-summary{color:#0f4c9c}
-.of{border-color:#bcd0f2;border-radius:14px}
-.of .px{color:#ea580c}
-#tour-fab{position:fixed;right:14px;bottom:16px;z-index:60;width:54px;height:54px;border-radius:50%;border:0;background:#f97316;color:#fff;font-size:28px;font-weight:bold;box-shadow:0 4px 14px rgba(0,0,0,.35)}
-#tour-spot{position:fixed;z-index:9998;border-radius:10px;box-shadow:0 0 0 9999px rgba(8,20,45,.74),0 0 0 3px #f97316;pointer-events:none}
-#tour-tip{position:fixed;z-index:9999;width:92vw;max-width:330px;background:#fff;border-radius:14px;padding:14px;box-shadow:0 8px 28px rgba(0,0,0,.4);font-size:15px;color:#1b2a3a;line-height:1.45}
-#tour-tip b.t{display:block;color:#0f4c9c;font-size:17px;margin-bottom:4px}
+/* ===== Apparence : tableau de bord pro ===== */
+body{background:#eef3f8;background-image:linear-gradient(180deg,#eef3f8 0%,#e7eef6 100%);color:#102a43}
+header{background:#102a43;background-image:linear-gradient(135deg,#0f2742 0%,#163a5f 58%,#1f5f8b 100%);padding:24px 16px 26px;border-bottom:4px solid #2cb1a1}
+header h1{font-size:34px;letter-spacing:.4px}
+header h1 span{color:#7ee0d4}
+header p{font-size:16px;opacity:.96;margin:6px 0 0}
+header .badges{margin-top:8px}
+header .badges span{display:inline-block;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);border-radius:999px;padding:5px 12px;margin:6px 4px 0;font-size:12.5px}
+nav{background:rgba(255,255,255,.96);border-bottom:1px solid #cfdceb;box-shadow:0 6px 18px rgba(16,42,67,.08);backdrop-filter:blur(6px)}
+nav button{border-color:#b9cada;color:#163a5f;background:#fff}
+nav button.on{background:#163a5f;border-color:#163a5f;color:#fff;box-shadow:0 2px 8px rgba(22,58,95,.18)}
+nav button.hl{background:#2cb1a1;color:#083b36;border-color:#2cb1a1}
+.panel{background:#ffffff;border:1px solid #d8e3ee;border-top:4px solid #2cb1a1;border-radius:16px;box-shadow:0 10px 28px rgba(16,42,67,.08)}
+h2{color:#163a5f;font-size:22px}
+h3{color:#163a5f}
+.btn{background:#1f6f78;box-shadow:0 4px 10px rgba(31,111,120,.2)}
+.btn.bleu{background:#163a5f;box-shadow:0 4px 10px rgba(22,58,95,.18)}
+.btn.rouge{background:#b94a48;box-shadow:0 4px 10px rgba(185,74,72,.16)}
+.btn:active{transform:translateY(1px)}
+input:focus,select:focus{outline:3px solid rgba(44,177,161,.18);border-color:#2cb1a1}
+.info{background:#f3f8fc;border-color:#c9d8e8}
+.res{background:#f2fbf9;border-color:#bfe3dd}
+.res td{border-bottom:1px solid #d4e9e5}
+.typ{background:#f7fafc;border-color:#d6e2ee}
+table.dv th{background:#edf4fa;color:#163a5f}
+table.dv tr.pt td{background:#edf4fa}
+table.dv tr.tot td{background:#f4faf9}
+table.dv tr.tg td{background:#163a5f}
+table.dvi td:first-child{background:#f3f8fc}
+.dvt{color:#163a5f}
+details{background:#f7fafc;border-color:#d6e2ee}
+summary{color:#163a5f}
+.of{border-color:#d6e2ee;border-radius:14px;background:#fcfdff}
+.of .px{color:#1f6f78}
+#tour-fab{position:fixed;right:14px;bottom:16px;z-index:60;width:54px;height:54px;border-radius:50%;border:0;background:#1f6f78;color:#fff;font-size:28px;font-weight:bold;box-shadow:0 8px 20px rgba(16,42,67,.28)}
+#tour-spot{position:fixed;z-index:9998;border-radius:10px;box-shadow:0 0 0 9999px rgba(8,20,45,.74),0 0 0 3px #2cb1a1;pointer-events:none}
+#tour-tip{position:fixed;z-index:9999;width:92vw;max-width:330px;background:#fff;border-radius:14px;padding:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:15px;color:#102a43;line-height:1.45}
+#tour-tip b.t{display:block;color:#163a5f;font-size:17px;margin-bottom:4px}
 #tour-tip .ar{position:absolute;width:0;height:0;border:10px solid transparent}
 #tour-tip .row{display:flex;gap:8px;margin-top:12px;align-items:center}
 #tour-tip button{padding:10px 12px;border-radius:8px;border:0;font-weight:bold;font-size:15px}
-#tour-tip .nx{background:#f97316;color:#fff;flex:1}
-#tour-tip .pv{background:#e1ecff;color:#0f4c9c}
-#tour-tip .sk{background:none;color:#566678;font-weight:normal;text-decoration:underline;padding:10px 4px}
-#tour-tip .cnt{font-size:12px;color:#566678;margin-top:8px}
-@media print{body{background:#fff !important;background-image:none !important}header{background:#fff !important;background-image:none !important;color:#0f4c9c;border:0;padding:4px}header .badges,#tour-fab,#tour-spot,#tour-tip{display:none !important}}
+#tour-tip .nx{background:#1f6f78;color:#fff;flex:1}
+#tour-tip .pv{background:#eaf4f8;color:#163a5f}
+#tour-tip .sk{background:none;color:#627d98;font-weight:normal;text-decoration:underline;padding:10px 4px}
+#tour-tip .cnt{font-size:12px;color:#627d98;margin-top:8px}
+@media print{body{background:#fff !important;background-image:none !important}header{background:#fff !important;background-image:none !important;color:#163a5f;border:0;padding:4px}header .badges,#tour-fab,#tour-spot,#tour-tip{display:none !important}}
 
 @media screen{
-body{background-color:#eaf1fa;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240' fill='none' stroke='%230f4c9c' stroke-opacity='.075' stroke-width='2' stroke-linejoin='round'%3E%3Cg transform='translate(14,14)'%3E%3Crect width='38' height='17'/%3E%3Crect x='38' width='38' height='17'/%3E%3Crect x='-19' y='17' width='38' height='17'/%3E%3Crect x='19' y='17' width='38' height='17'/%3E%3Crect x='57' y='17' width='38' height='17'/%3E%3Crect y='34' width='38' height='17'/%3E%3Crect x='38' y='34' width='38' height='17'/%3E%3C/g%3E%3Cg transform='translate(128,26) rotate(22)'%3E%3Crect width='80' height='18' rx='2'/%3E%3Cpath d='M10 0v9M20 0v6M30 0v9M40 0v6M50 0v9M60 0v6M70 0v9'/%3E%3C/g%3E%3Cg transform='translate(26,138)'%3E%3Cpath d='M2 34a28 28 0 0 1 56 0z'/%3E%3Cpath d='M-2 34h64M22 8v16M38 8v16'/%3E%3C/g%3E%3Cg transform='translate(142,126)'%3E%3Cpath d='M10 96V10h72M10 22l34-12M82 10v26M72 36h20v10H72z'/%3E%3Cpath d='M0 96h28'/%3E%3Cpath d='M10 40l22 0M10 60l22 0M10 80l22 0'/%3E%3C/g%3E%3Cg transform='translate(100,196)' stroke-opacity='.06'%3E%3Cpath d='M0 30L20 0l20 30z'/%3E%3Cpath d='M20 10v14'/%3E%3C/g%3E%3C/svg%3E");background-size:240px 240px}
-header{position:relative;overflow:hidden;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 130' fill='%23ffffff' fill-opacity='.14'%3E%3Crect x='6' y='78' width='42' height='52'/%3E%3Crect x='52' y='56' width='36' height='74'/%3E%3Crect x='92' y='88' width='30' height='42'/%3E%3Crect x='126' y='44' width='46' height='86'/%3E%3Crect x='176' y='84' width='28' height='46'/%3E%3Cpath d='M222 130V16h9v114z'/%3E%3Cpath d='M196 22h132v8H196z'/%3E%3Cpath d='M222 16l-24 6M222 16l44 14' stroke='%23ffffff' stroke-opacity='.14' stroke-width='3'/%3E%3Cpath d='M312 30v40' stroke='%23ffffff' stroke-opacity='.14' stroke-width='3'/%3E%3Crect x='302' y='70' width='22' height='14'/%3E%3Crect x='246' y='84' width='52' height='46'/%3E%3Crect x='304' y='96' width='44' height='34'/%3E%3C/svg%3E"),linear-gradient(135deg,#0a2f6b 0%,#0f4c9c 60%,#1d6fd6 100%) !important;background-repeat:no-repeat,no-repeat;background-position:right bottom,center;background-size:auto 88%,cover}
+body{background-color:#eef3f8;background-image:radial-gradient(circle at 1px 1px,rgba(22,58,95,.05) 1px,transparent 1px),linear-gradient(180deg,#eef3f8 0%,#e6eef7 100%);background-size:24px 24px,auto}
+header{position:relative;overflow:hidden;background-image:linear-gradient(120deg,rgba(44,177,161,.12),transparent 35%),linear-gradient(135deg,#0f2742 0%,#163a5f 58%,#1f5f8b 100%) !important}
 header h1,header p,header .badges{position:relative}
-.panel{background:rgba(255,255,255,.97)}
+.panel{background:rgba(255,255,255,.98)}
 #fond>h2::before{content:"\1F3D7\FE0F  "}
 #elev>h2::before{content:"\1F9F1  "}
 #enduit>h2::before{content:"\1F58C\FE0F  "}
