@@ -3377,25 +3377,38 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     if (o.lvl) { titre += " — " + o.lvl; }
     var cy = m + Hd + 30, d = new Date(), ds = d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear();
     var cart = '<rect x="' + m + '" y="' + cy.toFixed(0) + '" width="' + Math.max(Wd, 300).toFixed(0) + '" height="76" fill="#fff" stroke="#111" stroke-width="1.5"/>' + tx(m + 8, cy + 20, titre, 14, 1, "start") + tx(m + 8, cy + 38, "Projet : " + (o.nom || ex.nm || "sans nom"), 11, 0, "start") + tx(m + 8, cy + 54, leg, 10, 0, "start") + tx(m + 8, cy + 70, "Date : " + ds + (o.tech ? " · Dessiné par : " + o.tech : "") + " · Plan à vérifier", 10, 0, "start");
-    /* cotations : chaînes entre axes des murs + cote totale, en haut et à gauche */
-    (function () {
-      function axes(v) { var o = []; v.sort(function (a, b) { return a - b; }).forEach(function (t) { if (!o.length || t - o[o.length - 1] > 0.2) { o.push(t); } }); return o; }
-      var ax = [], ay = [];
-      W.forEach(function (w) { if (Math.abs(w[0] - w[2]) < 0.01) { ax.push(w[0]); } if (Math.abs(w[1] - w[3]) < 0.01) { ay.push(w[1]); } });
-      ax = axes(ax); ay = axes(ay);
-      function trait(a, b, c, d) { g += '<line x1="' + a + '" y1="' + b + '" x2="' + c + '" y2="' + d + '" stroke="#b91c1c" stroke-width="1"/>'; }
-      function texte(x, y, t, z, rot) { g += '<text x="' + x + '" y="' + y + '" font-size="' + z + '" text-anchor="middle" fill="#b91c1c"' + (rot ? ' transform="rotate(-90 ' + x + " " + y + ')"' : "") + ">" + t + "</text>"; }
-      function chaine(a, pos, vert) {
-        if (a.length < 2) { return; }
-        var F = vert ? Y : X, A = +F(a[0]), B = +F(a[a.length - 1]);
-        if (vert) { trait(pos, A, pos, B); } else { trait(A, pos, B, pos); }
-        a.forEach(function (v) { var q = +F(v); if (vert) { trait(pos - 4, q, pos + 4, q); } else { trait(q, pos - 4, q, pos + 4); } });
-        for (var n = 1; n < a.length; n++) { var mi = (+F(a[n - 1]) + +F(a[n])) / 2, L = a[n] - a[n - 1]; texte(vert ? pos - 4 : mi, vert ? mi : pos - 4, L.toFixed(2), (+F(a[n]) - +F(a[n - 1])) < 28 ? 8 : 11, vert); }
-      }
-      chaine(ax, 46, false); chaine([ax[0], ax[ax.length - 1]], 24, false);
-      chaine(ay, 46, true); chaine([ay[0], ay[ay.length - 1]], 24, true);
-      if (kind === "d" && ex.dim) { ex.dim.forEach(function (d) { g += tx(X(d[0]), +Y(d[1]) + 18, d[2] + " m", 10); }); }
-    })();
+    /* cotations : chaines entre axes des murs + cote totale + cotes obliques du contour */
+      (function () {
+        function axes(v) { var o = []; v.sort(function (a, b) { return a - b; }).forEach(function (t) { if (!o.length || t - o[o.length - 1] > 0.2) { o.push(t); } }); return o; }
+        var ax = [], ay = [];
+        W.forEach(function (w) { if (Math.abs(w[0] - w[2]) < 0.01) { ax.push(w[0], w[2]); } if (Math.abs(w[1] - w[3]) < 0.01) { ay.push(w[1], w[3]); } });
+        ax = axes(ax); ay = axes(ay);
+        if (ax.length < 2) { ax = [x0, x1]; }
+        if (ay.length < 2) { ay = [y0, y1]; }
+        function trait(a, b, c, d) { g += '<line x1="' + a + '" y1="' + b + '" x2="' + c + '" y2="' + d + '" stroke="#b91c1c" stroke-width="1"/>'; }
+        function tick(x,y,vert){ var d=3; if(vert) trait(x-d,y-d,x+d,y+d); else trait(x-d,y+d,x+d,y-d); }
+        function texte(x, y, t, z, rot) { g += '<text x="' + x + '" y="' + y + '" font-size="' + z + '" text-anchor="middle" fill="#b91c1c"' + (rot ? ' transform="rotate(-90 ' + x + ' ' + y + ')"' : '') + '>' + t + '</text>'; }
+        function chaine(a, pos, vert) {
+          if (a.length < 2) { return; }
+          var F = vert ? Y : X, A = +F(a[0]), B = +F(a[a.length - 1]);
+          if (vert) { trait(pos, A, pos, B); } else { trait(A, pos, B, pos); }
+          a.forEach(function (v) { var q = +F(v); if (vert) { trait(pos - 4, q, pos + 4, q); tick(pos,q,true); } else { trait(q, pos - 4, q, pos + 4); tick(q,pos,false); } });
+          for (var n = 1; n < a.length; n++) { var mi = (+F(a[n - 1]) + +F(a[n])) / 2, L = a[n] - a[n - 1]; if (Math.abs(L) < 0.01) continue; texte(vert ? pos - 6 : mi, vert ? mi : pos - 5, L.toFixed(2), (Math.abs(+F(a[n]) - +F(a[n - 1]))) < 28 ? 8 : 11, vert); }
+        }
+        chaine(ax, 46, false); chaine([x0, x1], 24, false);
+        chaine(ay, 46, true); chaine([y0, y1], 24, true);
+        if (kind === "d") {
+          ex.o.forEach(function (p1, idx) {
+            var p2 = ex.o[(idx + 1) % ex.o.length], dx = p2[0] - p1[0], dy = p2[1] - p1[1], L = Math.hypot(dx, dy);
+            if (L < 0.5) { return; }
+            if (Math.abs(dx) < 0.01 || Math.abs(dy) < 0.01) { return; }
+            var mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2;
+            var ox = -dy / L * 0.35, oy = dx / L * 0.35;
+            g += tx(X(mx + ox), (+Y(my + oy)).toFixed(1), L.toFixed(2) + " m", 9, 0);
+          });
+          if (ex.dim) { ex.dim.forEach(function (d) { g += tx(X(d[0]), +Y(d[1]) + 18, d[2] + " m", 10); }); }
+        }
+      })();
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (Math.max(Wd, 300) + 2 * m).toFixed(0) + " " + (cy + 96).toFixed(0) + '" font-family="Arial,sans-serif" style="width:100%;background:#fff;border:1px solid #bcd0f2;border-radius:8px;margin:8px 0">' + g + cart + "</svg>";
   }
   function pip(x, y, poly) { var c = false, i, j; for (i = 0, j = poly.length - 1; i < poly.length; j = i++) { var a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) { c = !c; } } return c; }
