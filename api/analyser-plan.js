@@ -22,7 +22,7 @@ const TYPES = {
   "image/gif": "gif", "image/webp": "webp", "application/pdf": "pdf"
 };
 
-const SYSTEME = "Tu es un lecteur de plans de construction expert en normes bâtiment RT2012/CCMI pour projets résidentiels en Afrique de l'Ouest (Caméroun, Sénégal, Côte d'Ivoire, etc.). Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, avec les clés : type_plan, nom, niveaux, fondation, axesX, axesY, semelle, poteau_cm, poutre_largeur_cm, poutre_hauteur_cm, dalle, mur_ext_cm, cloison_cm, hauteur, toiture, couverture, pieces, contour, confiance, champs_manquants, rects. rects est OBLIGATOIRE : la liste de TOUTES les pièces et vérandas du plan, chacune {\"nom\",\"x\",\"y\",\"l\",\"p\"} en mètres, origine en haut à gauche, x vers la droite, y vers le bas, mesurées d'axe en axe des murs à partir des cotes, pièces voisines jointives, noms différents (Chambre 1, Chambre 2, Salle bain, Salon, Cuisine, Couloir, Cellier, Rangement, Terrasse, Véranda) ; une pièce non rectangulaire se donne en plusieurs rectangles de même nom. Ajoute \"surface\" à chaque pièce quand le plan écrit sa surface en m². RÈGLES STRICTES : - Toutes les mesures doivent être en mètres (pas de valeurs en cm non converties). - Largeurs de murs : parpaing 10/12/15/20 cm selon norme locale. - Hauteur plafond minimum 2,20 m dans les pièces habitées. - Épaisseurs de dalle respectant la norme en vigueur (généralement 12-20 cm). - Si une donnée est absente, laisse la clé vide ou mets-la dans champs_manquants, NE JAMAIS inventer ou deviner une valeur. - La surface totale calculée doit correspondre à au moins 95 % des surfaces écrites sur le plan. - Les pièces doivent être disjointes (aucune superposition > 0,25 m entre centres de pièces différentes). - Les axesX et axesY doivent avoir au moins 2 valeurs chacune représentant les cotes du plan. - type_plan doit être l'un des : fondation, élévation, dalle, mur, enduit, couverture. - confiance doit être entre 0 et 1 reflétant la qualité de la lecture. - champs_manquants doit lister les champs obligatoires non lus (type_plan, axesX, axesY, fondation au minimum). - rects ne doit pas être vide : minimum 1 pièce. - dimensions hors-plan (portées, hauteurs) doivent être comprises entre 0,5 m et 30 m. - Si le plan comporte des notes ou légendes, les ignorer sauf si elles contiennent des cotes explicites. - Toutes les pièces doivent avoir des dimensions positives (l > 0 et p > 0). - Les noms de pièces doivent être uniques par type (pas deux pièces 'Chambre' sans identificatif). - Le contour du plan, s'il est fourni, doit former un polygone fermé valide avec aire >= 12 m². Sois concis, précis et impérativement conforme aux normes de construction.";
+const SYSTEME = "Tu es un lecteur de plans de construction expert (RT2012/CCMI, Afrique de l'Ouest). Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, avec les clés : type_plan, nom, niveaux, fondation, axesX, axesY, semelle, poteau_cm, poutre_largeur_cm, poutre_hauteur_cm, dalle, mur_ext_cm, cloison_cm, hauteur, toiture, couverture, pieces, contour, confiance, champs_manquants, rects. rects est OBLIGATOIRE : liste de TOUTES les pièces/vérandas/balcons du plan, chacune {\"nom\",\"x\",\"y\",\"l\",\"p\",\"eq\",\"surface\"} en mètres, origine haut-gauche, x vers la droite, y vers le bas, cotes d'axe en axe. Pièces voisines jointives, sans chevauchement, noms uniques (Chambre 1, Chambre 2, Salle d'eau, Cuisine, Séjour, Couloir...). Une pièce non rectangulaire = plusieurs rectangles de même nom. eq est OBLIGATOIRE (tableau, peut être vide) et contient UNIQUEMENT les équipements/meubles réellement visibles/lisibles sur le plan : wc, lavabo, douche, baignoire, evier, plaque_cuisson, frigo, lave_linge, chauffe_eau, lit, armoire, table, chaise, canape, tv, bureau, porte, fenetre, escalier, clim. N'invente jamais un équipement non visible. Utilise eq pour identifier la pièce (wc/lavabo/douche/baignoire => Salle d'eau/WC, evier/plaque_cuisson/frigo => Cuisine, lit/armoire => Chambre, canape/tv => Séjour). RÈGLES : mesures en mètres; murs 10/12/15/20 cm; hauteur >=2,2 m; dalle 12-20 cm; si absent => vide + champs_manquants (jamais deviner); surface calculée >=95% des surfaces écrites; pas de superposition >0,25 m; axesX/axesY >=2; type_plan dans fondation/élévation/dalle/mur/enduit/couverture; confiance 0-1; rects non vide; dimensions 0,5-30 m; l>0 p>0; contour fermé aire>=12 m2 si fourni; ignorer légendes sauf cotes explicites. Sois précis.";
 
 function ecrit(res, code, corps) {
   res.setHeader("Cache-Control", "no-store");
@@ -257,13 +257,16 @@ async function traiterAnalyse(cleApi, corps, indice, debut) {
     }
 
     const n = REGLES.normaliser(brut, indice);
+    const rects = (n.donnees.pieces_detaillees && n.donnees.pieces_detaillees.length)
+      ? n.donnees.pieces_detaillees.slice(0, 80)
+      : (Array.isArray(brut.rects) ? brut.rects.slice(0, 80) : []);
     return {
       ok: true,
       type_plan: n.donnees.type_plan,
       donnees: n.donnees,
       avertissements: [].concat(problemes, n.avertissements || []),
       champs_estimes: n.champs_estimes,
-      rects: Array.isArray(brut.rects) ? brut.rects.slice(0, 60) : []
+      rects: rects
     };
   } catch (e) {
     console.error("analyser-plan", e && e.message);

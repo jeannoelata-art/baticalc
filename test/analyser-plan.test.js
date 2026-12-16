@@ -176,11 +176,31 @@ test("le prompt IA contient les regles normatives completes", async () => {
 
     const prompt = JSON.parse(appels[0].options.body).messages[0].content;
     assert.match(prompt, /RT2012\/CCMI/);
-    assert.match(prompt, /2,20 m/);
-    assert.match(prompt, /NE JAMAIS inventer/);
+    assert.match(prompt, /hauteur >=2,2 m/);
+    assert.match(prompt, /N'invente jamais/);
+  assert.match(prompt, /jamais deviner/);
   });
 });
 
+
+test("les équipements détectés sont normalisés et renvoyés dans rects", async () => {
+  const rects = [
+    { nom: "Piece", x: 0, y: 0, l: 4, p: 3, surface: 12, eq: ["WC", "lavabo", "douche", "lit", "armoire"] },
+    { nom: "Piece 2", x: 4, y: 0, l: 3, p: 3, surface: 9, eq: ["évier", "plaque cuisson", "frigo"] }
+  ];
+
+  await avecFetch([{ corps: ai(rects, "Maison") }], async () => {
+    const reponse = fausseReponse();
+    await chargerHandler()(fausseRequete(), reponse);
+
+    assert.equal(reponse.code, 200);
+    assert.ok(Array.isArray(reponse.corps.rects));
+    assert.deepEqual(reponse.corps.rects[0].eq, ["wc", "lavabo", "douche", "lit", "armoire"]);
+    assert.match(reponse.corps.rects[0].nom, /Salle/);
+    assert.deepEqual(reponse.corps.rects[1].eq, ["evier", "plaque_cuisson", "frigo"]);
+    assert.match(reponse.corps.rects[1].nom, /Cuisine/);
+  });
+});
 test("la limite gratuite est de cinq lectures par heure et par IP", async () => {
   const rects = [
     { nom: "Chambre 1", x: 0, y: 0, l: 4, p: 3, surface: 12 },

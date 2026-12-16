@@ -126,18 +126,84 @@ function validerContour(v) {
   return { points: points, aire: Math.round(aire * 100) / 100, valide: aire >= 12 };
 }
 
-function typePiece(nom) {
+const EQ_ALIAS = [
+  [/wc|toilet|w\.?c/i, "wc"],
+  [/lavabo|vasque/i, "lavabo"],
+  [/douche/i, "douche"],
+  [/baignoire|bain/i, "baignoire"],
+  [/evier|[ée]vier/i, "evier"],
+  [/plaque|cuisini|four|gazini/i, "plaque_cuisson"],
+  [/r[ée]frig|frigo/i, "frigo"],
+  [/lave.?linge|machine.*laver/i, "lave_linge"],
+  [/chauffe.?eau|ballon/i, "chauffe_eau"],
+  [/lit/i, "lit"],
+  [/armoire|placard|dressing|penderie/i, "armoire"],
+  [/table/i, "table"],
+  [/chaise/i, "chaise"],
+  [/canap|salon(?! de bain)/i, "canape"],
+  [/tv|t[ée]l[ée]/i, "tv"],
+  [/bureau/i, "bureau"],
+  [/porte/i, "porte"],
+  [/fen[êe]tre|vitrage/i, "fenetre"],
+  [/clim|split/i, "clim"],
+  [/lavabo.?double|double.?vasque/i, "lavabo"]
+];
+
+function normaliserEquipements(v) {
+  const brut = Array.isArray(v) ? v : String(v || "").split(/[,;|]+/);
+  const out = [];
+  brut.forEach((x) => {
+    const s = nettoyerTexte(x, 40).toLowerCase();
+    if (!s) { return; }
+    let code = "";
+    for (let i = 0; i < EQ_ALIAS.length; i++) {
+      if (EQ_ALIAS[i][0].test(s)) { code = EQ_ALIAS[i][1]; break; }
+    }
+    if (!code) { code = s.replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30); }
+    if (code && out.indexOf(code) < 0) { out.push(code); }
+  });
+  return out.slice(0, 20);
+}
+
+function typePieceDepuisEquipements(eq) {
+  const e = Array.isArray(eq) ? eq : [];
+  if (e.some((x) => ["wc", "lavabo", "douche", "baignoire"].indexOf(x) >= 0)) { return "salle_bain"; }
+  if (e.some((x) => ["evier", "plaque_cuisson", "frigo"].indexOf(x) >= 0)) { return "cuisine"; }
+  if (e.some((x) => ["lit", "armoire"].indexOf(x) >= 0)) { return "chambre"; }
+  if (e.some((x) => ["canape", "tv"].indexOf(x) >= 0)) { return "salon"; }
+  if (e.some((x) => ["bureau"].indexOf(x) >= 0)) { return "bureau"; }
+  return "";
+}
+
+function typePiece(nom, eq) {
+  const parEq = typePieceDepuisEquipements(eq);
+  if (parEq) { return parEq; }
   const s = nettoyerTexte(nom, 80).toLowerCase();
   if (!s) return "";
-  if (/salle.*bain|bain|wc|toilet/.test(s)) return "salle_bain";
-  if (/cuisine|kit.chen/.test(s)) return "cuisine";
-  if (/salon|living|sitting/.test(s)) return "salon";
-  if (/couloir|hall|entree|entree/.test(s)) return "couloir";
-  if (/cellier|pantry|debarras|buanderie/.test(s)) return "cellier";
-  if (/terrasse|veranda/.test(s)) return "terrasse";
+  if (/salle.*bain|bain|wc|toilet|sanitaire|douche/.test(s)) return "salle_bain";
+  if (/cuisine|kitchen|kit.chen/.test(s)) return "cuisine";
+  if (/salon|s[ée]jour|living|sitting/.test(s)) return "salon";
+  if (/chambre|bed/.test(s)) return "chambre";
+  if (/couloir|hall|entr[ée]e|circulation|d[ée]gagement/.test(s)) return "couloir";
+  if (/cellier|pantry|d[ée]barras|buanderie|rangement|linge/.test(s)) return "cellier";
+  if (/terrasse|v[ée]randa|balcon/.test(s)) return "terrasse";
   if (/garage|carport/.test(s)) return "garage";
   if (/escalier|stairs/.test(s)) return "escalier";
+  if (/bureau|office/.test(s)) return "bureau";
   return "";
+}
+
+function nomPieceCanonique(nom, eq, indexParType) {
+  const t = typePiece(nom, eq);
+  const labels = { salle_bain: "Salle d'eau", cuisine: "Cuisine", salon: "Séjour", chambre: "Chambre", couloir: "Couloir", cellier: "Cellier", terrasse: "Terrasse", garage: "Garage", escalier: "Escalier", bureau: "Bureau" };
+  const base = labels[t] || nettoyerTexte(nom, 40) || "Pièce";
+  if (!t) { return base; }
+  indexParType[t] = (indexParType[t] || 0) + 1;
+  const n = indexParType[t];
+  if (t === "chambre") { return n === 1 ? "Chambre principale" : "Chambre " + n; }
+  if (t === "salle_bain") { return n === 1 ? "Salle d'eau" : "Salle d'eau " + n; }
+  if (n === 1) { return base; }
+  return base + " " + n;
 }
 
 function reglesDimensionPiece(nom, l, p) {
@@ -158,7 +224,7 @@ function normaliser(brut, indice) {
   const d = {
     type_plan: "", nom: "", niveaux: 1, fondation: "", axesX: [], axesY: [], semelle: 1,
     poteau_cm: 20, poutre_largeur_cm: 20, poutre_hauteur_cm: 30, dalle: "", mur_ext_cm: 15,
-    cloison_cm: 12, hauteur: 3, toiture: "", couverture: "", pieces: [], contour: [],
+    cloison_cm: 12, hauteur: 3, toiture: "", couverture: "", pieces: [], pieces_detaillees: [], contour: [],
     contour_aire: 0, confiance: 0, champs_manquants: []
   };
 
@@ -204,6 +270,22 @@ function normaliser(brut, indice) {
       if (rang.length) { d.pieces.push(rang); }
     }
   }
+
+  const rectsBruts = Array.isArray(src.rects) ? src.rects : [];
+  const indexType = {};
+  for (let i = 0; i < Math.min(rectsBruts.length, 80); i++) {
+    const r = rectsBruts[i] && typeof rectsBruts[i] === "object" ? rectsBruts[i] : {};
+    const x = nombre(r.x), y = nombre(r.y), l = nombre(r.l), p = nombre(r.p);
+    if (![x, y, l, p].every(Number.isFinite) || l <= 0 || p <= 0) { continue; }
+    const eq = normaliserEquipements(r.eq || r.equipements || r.equipement);
+    const nom = nomPieceCanonique(r.nom, eq, indexType);
+    const piece = { nom: nom, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, l: Math.round(l * 100) / 100, p: Math.round(p * 100) / 100, eq: eq };
+    if (Number.isFinite(nombre(r.surface)) && nombre(r.surface) > 0) { piece.surface = Math.round(nombre(r.surface) * 100) / 100; }
+    d.pieces_detaillees.push(piece);
+  }
+  if (!d.pieces_detaillees.length && d.pieces.length) {
+    // fallback grossier: pas de géométrie fiable
+  }
   const contour = validerContour(src.contour);
   if (contour.valide) { d.contour = contour.points; d.contour_aire = contour.aire; }
   else if (src.contour) { avertissements.push("Contour libre inexploitable (3 points minimum, 12 m² minimum) : utilisez les portées entre axes."); }
@@ -234,5 +316,6 @@ module.exports = {
   AVERTISSEMENT_PRO: AVERTISSEMENT_PRO,
   FONDATION_NORMES: FONDATION_NORMES,
   typePiece: typePiece,
-  reglesDimensionPiece: reglesDimensionPiece
+  reglesDimensionPiece: reglesDimensionPiece,
+  normaliserEquipements: normaliserEquipements
 };
