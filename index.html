@@ -3034,13 +3034,23 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
         setv("pl-fm", "p");
         setv("pl-fp", d.contour.map(function (p) { return p[0] + "," + p[1]; }).join(" "));
       }
-      var manq = j.donnees.champs_manquants || [], av = j.avertissements || [];
+      var rects = (j.rects && j.rects.length ? j.rects : (d.pieces_detaillees || []));
+      if (rects.length) {
+        $("re-txt").value = rects.map(function (r) { return [r.nom, r.x, r.y, r.l, r.p].join("; "); }).join("\n");
+        lus = null;
+        window.__bcReel();
+      } else if (d.axesX && d.axesX.length && d.axesY && d.axesY.length) {
+        $("pl-go").click();
+      } else if (d.contour && d.contour.length >= 3) {
+        $("pl-lib").click();
+      }
+      var manq = (j.donnees && j.donnees.champs_manquants) || [], av = j.avertissements || [];
+      var piecesLues = rects.length;
       msg.textContent = "Plan lu" + (j.type_plan ? " (" + j.type_plan + ")" : "") + "." +
         (d.confiance ? " Confiance : " + Math.round(d.confiance * 100) + " %." : "") +
+        (piecesLues ? " " + piecesLues + " pièces utilisées pour le plan fidèle." : "") +
         (manq.length ? " À compléter : " + manq.join(", ") + "." : "") +
         (av.length ? " " + av.join(" ") : "");
-      if (d.axesX && d.axesX.length && d.axesY && d.axesY.length) { $("pl-go").click(); }
-      else if (d.contour && d.contour.length >= 3) { $("pl-lib").click(); }
     } catch (er) {
       msg.textContent = "Lecture IA impossible : " + (er && er.message ? er.message : "erreur inconnue");
     } finally { btn.disabled = false; }
@@ -3087,6 +3097,15 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     // axes et cotes
     for (j = 0; j <= c; j++) { g += '<line x1="' + PX(xs[j]) + '" y1="' + (m - 30) + '" x2="' + PX(xs[j]) + '" y2="' + (m + H * s + 14) + '" stroke="#c0392b" stroke-width=".6" stroke-dasharray="8 3 2 3"/><circle cx="' + PX(xs[j]) + '" cy="' + (m - 42) + '" r="11" fill="#fff" stroke="#111"/>' + txt(PX(xs[j]), m - 38, String.fromCharCode(65 + j)); if (j < c) { g += txt(PX((xs[j] + xs[j + 1]) / 2), m - 22, f1(X[j]) + " m", 10); } }
     for (i = 0; i <= r; i++) { g += '<line x1="' + (m - 30) + '" y1="' + PY(ys[i]) + '" x2="' + (m + W * s + 14) + '" y2="' + PY(ys[i]) + '" stroke="#c0392b" stroke-width=".6" stroke-dasharray="8 3 2 3"/><circle cx="' + (m - 42) + '" cy="' + PY(ys[i]) + '" r="11" fill="#fff" stroke="#111"/>' + txt(m - 42, PY(ys[i]) + 4, String(i + 1)); if (i < r) { g += '<text transform="translate(' + (m - 20) + " " + PY((ys[i] + ys[i + 1]) / 2) + ') rotate(-90)" font-size="10" text-anchor="middle">' + f1(Y[i]) + " m</text>"; } }
+    // cotes totales
+    g += '<line x1="' + PX(0) + '" y1="' + (m - 58) + '" x2="' + PX(W) + '" y2="' + (m - 58) + '" stroke="#111" stroke-width="1"/>';
+    g += '<line x1="' + PX(0) + '" y1="' + (m - 62) + '" x2="' + PX(0) + '" y2="' + (m - 54) + '" stroke="#111" stroke-width="1"/>';
+    g += '<line x1="' + PX(W) + '" y1="' + (m - 62) + '" x2="' + PX(W) + '" y2="' + (m - 54) + '" stroke="#111" stroke-width="1"/>';
+    g += txt(PX(W / 2), m - 62, f1(W) + " m", 11, 1);
+    g += '<line x1="' + (m - 58) + '" y1="' + PY(0) + '" x2="' + (m - 58) + '" y2="' + PY(H) + '" stroke="#111" stroke-width="1"/>';
+    g += '<line x1="' + (m - 62) + '" y1="' + PY(0) + '" x2="' + (m - 54) + '" y2="' + PY(0) + '" stroke="#111" stroke-width="1"/>';
+    g += '<line x1="' + (m - 62) + '" y1="' + PY(H) + '" x2="' + (m - 54) + '" y2="' + PY(H) + '" stroke="#111" stroke-width="1"/>';
+    g += '<text transform="translate(' + (m - 62) + " " + PY(H / 2) + ') rotate(-90)" font-size="11" text-anchor="middle" font-weight="bold" fill="#111">' + f1(H) + " m</text>";
     var body = "";
     if (kind === "f") {
       titre = "PLAN DE FONDATION"; var sw = o.sem;
@@ -3147,9 +3166,10 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
         if (ex2 || df2) { var t2 = ex2 ? te : ti, y1 = PY(ys[i]) - (ex2 ? te * s / 2 : 0), h1 = Y[i] * s + (ex2 ? te * s : 0); walls += rect(PX(xs[j]) - t2 * s / 2, y1, t2 * s, h1, 'fill="#111"');
           var gh = Math.min(0.9, Y[i] * 0.6) * s, gy = PY(ys[i]) + Y[i] * s / 2 - gh / 2;
           if (df2 && !has[reg[i][j - 1]] && !has[reg[i][j]]) { has[reg[i][j - 1]] = has[reg[i][j]] = 1; doors += rect(PX(xs[j]) - ti * s / 2 - 1, gy, ti * s + 2, gh, 'fill="#fff"') + '<path d="M' + PX(xs[j]) + " " + gy + " a" + gh + " " + gh + ' 0 0 1 ' + gh + " " + gh + '" fill="none" stroke="#555" stroke-width=".7"/>'; } } } }
-      R.forEach(function (z) { var cx = 0, cy = 0, best = z.cells[0], d0 = 1e9; z.cells.forEach(function (p) { cx += xs[p[1]] + X[p[1]] / 2; cy += ys[p[0]] + Y[p[0]] / 2; }); cx /= z.cells.length; cy /= z.cells.length;
+            R.forEach(function (z) { var cx = 0, cy = 0, best = z.cells[0], d0 = 1e9, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9; z.cells.forEach(function (p) { cx += xs[p[1]] + X[p[1]] / 2; cy += ys[p[0]] + Y[p[0]] / 2; minX = Math.min(minX, xs[p[1]]); maxX = Math.max(maxX, xs[p[1]] + X[p[1]]); minY = Math.min(minY, ys[p[0]]); maxY = Math.max(maxY, ys[p[0]] + Y[p[0]]); }); cx /= z.cells.length; cy /= z.cells.length;
         z.cells.forEach(function (p) { var d = Math.abs(xs[p[1]] + X[p[1]] / 2 - cx) + Math.abs(ys[p[0]] + Y[p[0]] / 2 - cy); if (d < d0) { d0 = d; best = p; } });
-        var tx = PX(xs[best[1]] + X[best[1]] / 2), ty = PY(ys[best[0]] + Y[best[0]] / 2); doors += txt(tx, ty, z.n, 11, 1) + txt(tx, ty + 13, f1(z.a) + " m²", 10); });
+        var tx = PX(xs[best[1]] + X[best[1]] / 2), ty = PY(ys[best[0]] + Y[best[0]] / 2);
+        doors += txt(tx, ty, z.n, 11, 1) + txt(tx, ty + 13, f1(maxX - minX) + " x " + f1(maxY - minY) + " m", 9) + txt(tx, ty + 25, f1(z.a) + " m2", 9); });
       body += walls + doors; leg = "Murs extérieurs " + o.me + " cm · cloisons " + o.mi + " cm · surfaces entre axes";
     }
     var cy0 = m + H * s + 44, nom = o.nom ? o.nom : "Projet sans nom", d = new Date(), ds = d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear();
