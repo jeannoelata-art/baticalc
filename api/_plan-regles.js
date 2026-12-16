@@ -53,9 +53,9 @@ function typeDepuis(v) {
   const s = nettoyerTexte(v, 120).toLowerCase();
   if (!s) { return ""; }
   if (/^[fdc]$/.test(s)) { return s; }
-  if (/fondation|semelle|radier|fond/.test(s)) { return "f"; }
-  if (/coffrage|coffre|poutre|dalle/.test(s)) { return "c"; }
-  if (/distribution|distrib|plan|pi[eè]ce/.test(s)) { return "d"; }
+  if (/fondation|semelle|radier|fond|longrine|pieu|infra/.test(s)) { return "f"; }
+  if (/coffrage|coffre|poutre|dalle|poteau|ferraillage|armature|structure|linteau|chainage/.test(s)) { return "c"; }
+  if (/distribution|distrib|plan|pi[eè]ce|rdc|r\s*\+|étage|etage|rez|implantation|masse|amenagement|architect|coupe|facade|elevation|toiture|charpente|plomberie|electri|menuiserie|sous-sol|garage/.test(s)) { return "d"; }
   return "";
 }
 
@@ -107,14 +107,34 @@ function reglesIndicatives(n, fond) {
 function validerContour(v) {
   const points = [];
   if (!Array.isArray(v)) { return { points: points, aire: 0, valide: false }; }
-  for (let i = 0; i < v.length && i < 40; i++) {
+  for (let i = 0; i < v.length && i < 60; i++) {
     const p = v[i];
-    if (!Array.isArray(p) || p.length < 2) { return { points: [], aire: 0, valide: false }; }
+    if (!Array.isArray(p) || p.length < 2) { continue; }
     const x = nombre(p[0]), y = nombre(p[1]);
-    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 1000 || Math.abs(y) > 1000) {
-      return { points: [], aire: 0, valide: false };
+    if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 2000 || Math.abs(y) > 2000) { continue; }
+    const pt = [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
+    const last = points[points.length - 1];
+    if (last && Math.abs(last[0] - pt[0]) < 0.01 && Math.abs(last[1] - pt[1]) < 0.01) { continue; }
+    points.push(pt);
+  }
+  if (points.length > 1) {
+    const a = points[0], b = points[points.length - 1];
+    if (Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01) { points.pop(); }
+  }
+  // retire les points colinéaires pour stabiliser les formes irrégulières
+  while (points.length > 3) {
+    const out = [];
+    for (let i = 0; i < points.length; i++) {
+      const a = points[(i + points.length - 1) % points.length];
+      const b = points[i];
+      const c = points[(i + 1) % points.length];
+      const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      if (Math.abs(cross) > 0.01) { out.push(b); }
     }
-    points.push([Math.round(x * 100) / 100, Math.round(y * 100) / 100]);
+    if (out.length === points.length) { break; }
+    points.length = 0;
+    Array.prototype.push.apply(points, out);
+    if (out.length < 3) { break; }
   }
   if (points.length < 3) { return { points: [], aire: 0, valide: false }; }
   let ar = 0;
@@ -293,8 +313,8 @@ function normaliser(brut, indice) {
   d.confiance = Math.max(0, Math.min(1, Number.isFinite(nombre(src.confiance)) ? nombre(src.confiance) : 0));
   if (Array.isArray(src.champs_manquants)) {
     for (let i = 0; i < Math.min(src.champs_manquants.length, 30); i++) {
-      const s = nettoyerTexte(src.champs_manquants[i], 60);
-      if (s && manquants.indexOf(s) < 0) { manquants.push(s); }
+      const s2 = nettoyerTexte(src.champs_manquants[i], 60);
+      if (s2 && manquants.indexOf(s2) < 0) { manquants.push(s2); }
     }
   }
   d.champs_manquants = manquants.slice(0, 40);

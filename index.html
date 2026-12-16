@@ -3392,8 +3392,12 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
           if (a.length < 2) { return; }
           var F = vert ? Y : X, A = +F(a[0]), B = +F(a[a.length - 1]);
           if (vert) { trait(pos, A, pos, B); } else { trait(A, pos, B, pos); }
-          a.forEach(function (v) { var q = +F(v); if (vert) { trait(pos - 4, q, pos + 4, q); tick(pos,q,true); } else { trait(q, pos - 4, q, pos + 4); tick(q,pos,false); } });
-          for (var n = 1; n < a.length; n++) { var mi = (+F(a[n - 1]) + +F(a[n])) / 2, L = a[n] - a[n - 1]; if (Math.abs(L) < 0.01) continue; texte(vert ? pos - 6 : mi, vert ? mi : pos - 5, L.toFixed(2), (Math.abs(+F(a[n]) - +F(a[n - 1]))) < 28 ? 8 : 11, vert); }
+          a.forEach(function (v) {
+            var q = +F(v);
+            if (vert) { trait(pos - 4, q, pos + 4, q); tick(pos,q,true); trait(+X(x0) - 2, q, pos + 4, q); }
+            else { trait(q, pos - 4, q, pos + 4); tick(q,pos,false); trait(q, +Y(y1) - 2, q, pos + 4); }
+          });
+          for (var n = 1; n < a.length; n++) { var mi = (+F(a[n - 1]) + +F(a[n])) / 2, L = a[n] - a[n - 1]; if (Math.abs(L) < 0.01) continue; texte(vert ? pos - 7 : mi, vert ? mi : pos - 6, L.toFixed(2), (Math.abs(+F(a[n]) - +F(a[n - 1]))) < 28 ? 8 : 11, vert); }
         }
         chaine(ax, 46, false); chaine([x0, x1], 24, false);
         chaine(ay, 46, true); chaine([y0, y1], 24, true);
@@ -3403,8 +3407,8 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
             if (L < 0.5) { return; }
             if (Math.abs(dx) < 0.01 || Math.abs(dy) < 0.01) { return; }
             var mx = (p1[0] + p2[0]) / 2, my = (p1[1] + p2[1]) / 2;
-            var ox = -dy / L * 0.35, oy = dx / L * 0.35;
-            g += tx(X(mx + ox), (+Y(my + oy)).toFixed(1), L.toFixed(2) + " m", 9, 0);
+            var ox = -dy / L * 0.28, oy = dx / L * 0.28;
+            g += tx(X(mx + ox), (+Y(my + oy) - 4).toFixed(1), L.toFixed(2) + " m", 9, 0);
           });
           if (ex.dim) { ex.dim.forEach(function (d) { g += tx(X(d[0]), +Y(d[1]) + 18, d[2] + " m", 10); }); }
         }
