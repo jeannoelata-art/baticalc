@@ -66,3 +66,31 @@ test("chaine (axe vertical) genere les legendes de longueur", () => {
   const r = lancer([0, 2, 5], 46, true);
   assert.deepEqual(r.textes, [[39, 10, "2.00"], [39, 35, "3.00"]]);
 });
+
+test("chaine (axe vertical) trace la ligne d'axe et les traits de tick", () => {
+  const r = lancer([0, 2, 5], 46, true);
+  assert.deepEqual(r.lignes, [
+    [46, 0, 46, 50],
+    [42, 0, 50, 0],
+    [-2, 0, 50, 0],
+    [42, 20, 50, 20],
+    [-2, 20, 50, 20],
+    [42, 50, 50, 50],
+    [-2, 50, 50, 50]
+  ]);
+  assert.deepEqual(r.ticks, [[46, 0], [46, 20], [46, 50]]);
+});
+
+test("chaine (axe horizontal) trace la ligne d'axe et les traits de tick", () => {
+  const r = lancer([0, 2, 5], 24, false);
+  assert.deepEqual(r.lignes, [
+    [0, 24, 50, 24],
+    [0, 20, 0, 28],
+    [0, 98, 0, 28],
+    [20, 20, 20, 28],
+    [20, 98, 20, 28],
+    [50, 20, 50, 28],
+    [50, 98, 50, 28]
+  ]);
+  assert.deepEqual(r.ticks, [[0, 24], [20, 24], [50, 24]]);
+});
