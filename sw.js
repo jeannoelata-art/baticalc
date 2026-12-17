@@ -1,7 +1,7 @@
 // BatiCalc : service worker (fonctionnement hors ligne)
 // Changez le numéro de version à chaque mise à jour du site.
-var VERSION = "baticalc-v2";
-var FICHIERS = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png"];
+var VERSION = "baticalc-v3";
+var FICHIERS = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "devis.js"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FICHIERS); }).then(function () { return self.skipWaiting(); }));
