@@ -51,6 +51,12 @@ test("validerContour rejette un contour dont tous les points sont colineaires", 
   assert.deepEqual(r.points, []);
 });
 
+test("validerContour rejette un triangle de 3 points colineaires", () => {
+  const r = regles.validerContour([[0, 0], [1, 0], [2, 0]]);
+  assert.equal(r.valide, false);
+  assert.deepEqual(r.points, []);
+});
+
 test("normaliser detecte le type_plan depuis le libelle", () => {
   assert.equal(regles.normaliser({}, "Fondation par pieu").donnees.type_plan, "f");
   assert.equal(regles.normaliser({}, "Semelle seule").donnees.type_plan, "f");

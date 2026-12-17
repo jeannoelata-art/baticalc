@@ -122,7 +122,7 @@ function validerContour(v) {
     if (Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01) { points.pop(); }
   }
   // retire les points colinéaires pour stabiliser les formes irrégulières
-  while (points.length > 3) {
+  while (points.length > 2) {
     const out = [];
     for (let i = 0; i < points.length; i++) {
       const a = points[(i + points.length - 1) % points.length];
