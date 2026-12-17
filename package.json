@@ -1,0 +1,9 @@
+{
+  "name": "baticalc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BatiCalc - Devis estimatif du batiment (PWA + API Node)",
+  "scripts": {
+    "test": "node --test test/"
+  }
+}
