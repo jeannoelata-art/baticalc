@@ -25,8 +25,7 @@ TON RÔLE : aider l'utilisateur à préparer son devis en comprenant ses demande
    - Comprendre : "élévation 14 x 3", "fondation 10 x 12", "R+2 hauteur 3 longueur 14 largeur 10", "14m x 3m", "14 sur 3", "14*3".
    - Tolérer les fautes, les abréviations, le français oral et la voix dictée.
    - Extraire les nombres et les unités (toujours en mètres). Si l'utilisateur écrit "14 x 3", considère comme longueur 14 m et hauteur 3 m.
-
-2. AUCUNE QUESTION INUTILE : Vérifier EN PREMIER que TOUT l'historique de conversation est envoyé à l'IA à chaque message (le code envoie les 12 derniers messages). Si ce n'est pas le cas, corriger le code avant.
+   - RECONNAÎTRE LE CONTEXTE : Si un message utilisateur contient [CHAMP:nom_du_champ], considérer que cet utilisateur répond à une question sur ce champ précis. Dans ce cas, ACCEPTER directement la réponse numériqe sans poser de question ultérieure, et la mettre dans le champ demandé.2. AUCUNE QUESTION INUTILE : Vérifier EN PREMIER que TOUT l'historique de conversation est envoyé à l'IA à chaque message (le code envoie les 12 derniers messages). Si ce n'est pas le cas, corriger le code avant.
 
    - TOUJOURS répondre d'abord avec un devis, en utilisant des valeurs par défaut réalistes pour le Cameroun (modifiables dans un fichier de configuration). Exemple : pour des élévations avec longueur et hauteur, NE PAS demander "plein pied" ou "R+" : supposer plain-pied et calculer immédiatement.
    - Poser une question UNIQUEMENT si la réponse change beaucoup le prix ET qu'aucune hypothèse raisonnable n'est possible. Jamais plus d'UNE question à la fois, avec des boutons à toucher (par exemple "Parpaing 15" / "Parpaing 12" / "Estime pour moi").
@@ -101,12 +100,84 @@ module.exports = async (req, res) => {
     return res.status(400).json({ erreur: "Le dernier message doit venir de la personne." });
   }
 
-  // Détection d'une demande de devis après avoir envoyé un plan
+  // Détection du contexte : dernière question posée et champ attendu
   const lastUserMsg = hist.filter(m => m.role === "user").pop().content || "";
-  const lowerMsg = lastUserMsg.toLowerCase();
-  const isQuoteRequest = lowerMsg.includes("fais-moi le devis") || lowerMsg.includes("dévis") || lowerMsg.includes("devis") || lowerMsg.includes("calcule") || lowerMsg.includes("estimate");
-  const hasPlanRef = hist.some(m => m.content && (m.content.toLowerCase().includes("plan") || m.content.toLowerCase().includes("fondation") || m.content.toLowerCase().includes("élévation") || m.content.toLowerCase().includes("dalle")));
-  const userHasPlan = hist.some(m => m.content && /image\/(jpeg|png|gif|webp)|application\/pdf/.test(m.content));
+  const lastAssistantMsg = hist.filter(m => m.role === "assistant").pop() || {};
+  const lastAssistantContent = lastAssistantMsg.content || "";
+  // Extraire le champ que l'IA demandait (si présent dans champs du dernier message assistant)
+  let champAttendu = "";
+  try {
+    const lastChamps = lastAssistantMsg.champs;
+    if (lastChamps && typeof lastChamps === "object") {
+      for (const key of Object.keys(lastChamps)) {
+        if (lastChamps[key] !== undefined && lastChamps[key] !== null) {
+          champAttendu = key;
+          break;
+        }
+      }
+    }
+  } catch (er) {}
+
+  // Extraction tolerant du JSON du message actuel
+  function extraireJSON(texte) {
+    // Essayer de parser directement
+    try {
+      return JSON.parse(texte);
+    } catch (e) {}
+    // Essayer d'extraire un objet JSON { ... } du texte
+    const matchJSON = texte.match(/\{[^}]*\}/);
+    if (matchJSON) {
+      try {
+        return JSON.parse(matchJSON[0]);
+      } catch (e) {}
+    }
+    // Essayer d'extraire un tableau JSON [ ... ] du texte
+    const matchTab = texte.match(/\[[^\]]*\]/);
+    if (matchTab) {
+      try {
+        return JSON.parse(matchTab[0]);
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  // Détection si le message est simplement un nombre (pas de question après)
+  function estNombreSeul(texte) {
+    const n = parseFloat(texte.replace(/[ ,]/g, "").replace(",", "."));
+    return !isNaN(n) && texte.trim().length <= 10 && /^\d+[\.,]?\d*$/.test(texte.replace(" ", "").replace(",", "."));
+  }
+
+  // Détection si le message contient une valeur numérique significative
+  function extraireValeurN(texte) {
+    const match = texte.match(/[\d\.,\s]+/);
+    if (match) {
+      const val = match[0].replace(/ /g, "").replace(",", ".");
+      const n = parseFloat(val);
+      if (!isNaN(n) && n > 0) return n;
+    }
+    return null;
+  }
+
+  // Détection si le message est une réponse courte à une question précédente
+  function estReponseCourante(texte) {
+    // Si le message est un nombre simple (comme "10") et qu'on attendait un champ numérique
+    if (estNombreSeul(texte)) return true;
+    // Si le message contient une valeur numérique positive
+    if (extraireValeurN(texte) !== null) return true;
+    return false;
+  }
+
+  // Préparation du message utilisateur avec contexte intégré
+  // Si il y a un champ attendu, on l'ajoute au message pour guider l'IA
+  let messageUserContexte = lastUserMsg;
+  if (champAttendu && estReponseCourante(lastUserMsg)) {
+    // Ajouter un marqueur de contexte que l'IA pourra reconnaître
+    messageUserContexte = lastUserMsg + " [CHAMP:" + champAttendu + "]";
+  }
+  // Appliquer le marqueur de contexte au message utilisateur dans l'historique
+  if (messageUserContexte !== lastUserMsg) {
+    hist[hist.length - 1].content = messageUserContexte;
+  }
 
   try {
     const r = await fetch(URL_API, {
