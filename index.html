@@ -14,7 +14,9 @@
 <meta name="description" content="Application gratuite pour calculer les matériaux et le devis estimatif d'un ouvrage : fondation, élévation, enduit.">
 <style>
 *{box-sizing:border-box}
+html{scroll-behavior:smooth}
 body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#f2f5f9;color:#1b2a3a;font-size:16px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 header{background:#1f4e79;color:#fff;padding:14px;text-align:center}
 header h1{margin:0;font-size:26px}
 header p{margin:4px 0 0;font-size:14px;opacity:.9}
@@ -34,6 +36,7 @@ input,select{width:100%;padding:12px;font-size:17px;border:1px solid #b8c4d0;bor
 .btn.bleu{background:#1f4e79}
 .btn.rouge{background:#b3261e}
 .btn:disabled{opacity:.45}
+.btn:active{transform:scale(0.97);background-color:#1e5a35}
 .res{margin-top:14px;padding:12px;background:#eaf6ea;border:1px solid #9fcfa8;border-radius:10px;display:none}
 .res.err{background:#fdecea;border-color:#e3a19b}
 .res.show{display:block}
@@ -4154,6 +4157,10 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   ["pl-go", "pl-lib"].forEach(function (id) { $(id).addEventListener("click", function () { window.__bcReelActif = false; }); });
   $("pl-file").addEventListener("change", function () { $("re-txt").value = ""; window.__bcReelActif = false; });
 })();
+</script>
+<!-- Animations : navigation sticky, boutons :active, scroll smooth, reveal au scroll, bouton "retour en haut" -->
+<script>
+(function(){'use strict';function$(i){return document.getElementById(i)};function hasRM(){return window.matchMedia('(prefers-reduced-motion:reduce)').matches}if(hasRM()){return};// Bouton :active scale 0.97 déjà ajouté en CSS// Navigation : l'onglet de la section visible est mis en évidenceconst tabs=document.querySelectorAll('#tabs button');const sections=document.querySelectorAll('.panel');functionupdateActiveTab(){let scrollY=window.pageYOffset+window.innerHeight/2;sections.forEach(function(sec){let top=sec.offsetTop, bottom=top+sec.offsetHeight;if(scrollY>=top&&scrollY<bottom){tabs.forEach(function(t){t.classList.toggle('on',t.getAttribute('data-tab')===sec.id);});}})}window.addEventListener('scroll',updateActiveTab,{passive:true});updateActiveTab();// Scroll Reveal avec IntersectionObserver const panels=document.querySelectorAll('.panel:not(.on)');panels.forEach(function(p){p.style.transition='opacity 0.3s ease,transform 0.3s ease';p.style.opacity='0';p.style.transform='translateY(10px)';p.style.borderRadius='12px';});const ro=new IntersectionObserver(function(entries){entries.forEach(function(e){if(e.isIntersecting){e.target.style.transition='opacity 0.3s ease,transform 0.3s ease';e.target.style.opacity='1';e.target.style.transform='translateY(0)';}})},{threshold:0.1,rootMargin:'-50px 0px'});panels.forEach(function(p){ro.observe(p)})// Bouton "Retour en haut" const btn=document.createElement('button');btn.id='retour-haut';btn.type='button';btn.innerHTML='↑';btn.style.cssText='position:fixed;bottom:20px;right:20px;width:44px;height:44px;border-radius:50%;border:0;background:#1f4e79;color:#fff;font-size:18px;box-shadow:0 4px 12px rgba(0,0,0,.15);opacity:0;transform:translateY(100px);transition:opacity 0.3s,transform 0.3s;z-index:999;';btn.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})});document.body.appendChild(btn);window.addEventListener('scroll',function(){var s=window.pageYOffset;if(s>300){btn.style.opacity='1';btn.style.transform='translateY(0)'}else{btn.style.opacity='0';btn.style.transform='translateY(100px)'}},{passive:true})})();
 </script>
 </body>
 </html>
