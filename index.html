@@ -23,20 +23,20 @@ header p{margin:4px 0 0;font-size:14px;opacity:.9}
 nav{display:flex;gap:6px;overflow-x:auto;padding:10px;background:#fff;position:sticky;top:0;border-bottom:1px solid #d5dde6;z-index:5}
 nav button{flex:0 0 auto;padding:10px 14px;border:1px solid #1f4e79;background:#fff;color:#1f4e79;border-radius:20px;font-size:15px;font-weight:bold}
 nav button.on{background:#1f4e79;color:#fff}
-main{max-width:640px;margin:0 auto;padding:12px}
-.panel{display:none;background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+main{width:100%;padding:12px}
+.panel{display:none;background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .panel.on{display:block}
-h2{margin:0 0 4px;font-size:20px;color:#1f4e79}
+h2{margin:0 0 8px;font-size:22px;color:#1f4e79}
 h3{margin:18px 0 0;font-size:17px;color:#1f4e79}
 .aide{margin:0 0 10px;font-size:14px;color:#566678}
-label{display:block;margin:10px 0 4px;font-weight:bold;font-size:15px}
-input,select{width:100%;padding:12px;font-size:17px;border:1px solid #b8c4d0;border-radius:8px;background:#fff;color:#1b2a3a}
+label{display:block;margin:16px 0 8px;font-weight:bold;font-size:16px}
+input,select{width:100%;padding:16px;font-size:18px;border:1px solid #b8c4d0;border-radius:12px;background:#fff;color:#1b2a3a}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
-.btn{display:block;width:100%;margin-top:14px;padding:14px;font-size:17px;font-weight:bold;border:0;border-radius:10px;color:#fff;background:#1f7a3d}
+.btn{display:block;width:100%;margin-top:16px;padding:18px;font-size:18px;font-weight:bold;border:0;border-radius:12px;color:#fff;background:#1f7a3d}
 .btn.bleu{background:#1f4e79}
 .btn.rouge{background:#b3261e}
 .btn:disabled{opacity:.45}
-.btn:active{transform:scale(0.97);background-color:#1e5a35}
+.btn:active{transform:scale(0.98);background-color:#1e5a35}
 .res{margin-top:14px;padding:12px;background:#eaf6ea;border:1px solid #9fcfa8;border-radius:10px;display:none}
 .res.err{background:#fdecea;border-color:#e3a19b}
 .res.show{display:block}
@@ -198,7 +198,7 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
  <button type="button" data-tab="legal">⚖️ Légal</button>
 </nav>
 <div id="nivbar" class="noprint" style="max-width:640px;margin:10px auto 0;padding:10px 12px;background:#fff;border:2px solid #f97316;border-radius:12px;font-size:14px">
- <label for="niv-sel" style="margin:0 0 4px">🏢 Niveau en cours de calcul (pour un R+1, R+2...)</label>
+ <label for="niv-sel" style="margin:0 0 4px">Nombre d'étages</label>
  <select id="niv-sel"></select>
  <label for="niv-to" style="margin:8px 0 4px">Copier tous les postes de ce niveau vers :</label>
  <div style="display:flex;gap:8px"><select id="niv-to"></select><button type="button" class="sup" id="niv-cp" style="white-space:nowrap">Copier</button></div>
@@ -1874,7 +1874,62 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
     var w = window.open("", "_blank");
     if (!w) { $("pl-msg").textContent = "Le navigateur a bloqué la fenêtre. Autorisez les fenêtres pour ce site puis recommencez."; return; }
     w.opener = null;
-    w.document.write("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Plans</title><style>body{margin:0}.p{page-break-after:always;padding:10px}svg{width:100%!important;border:0!important}</style></head><body>" + SV.map(function (x) { return '<div class="p">' + x + "</div>"; }).join("") + "<p style=\"font:14px Arial;padding:10px\">Pour enregistrer : menu du navigateur, Imprimer, puis Enregistrer en PDF.</p></body></html>");
+    w.document.write("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Plans</title><style>body{margin:0}.p{page-break-after:always;padding:10px}svg{width:100%!important;border:0!important}</style></head><body>" + SV.map(function (x) { return '<div class="p">' + x + "</div>"; }).join("") + "<p style=\"font:14px Arial;padding:10px\">Pour enregistrer : menu du navigateur, Imprimer, puis Enregistrer en PDF.</p>
+  <!-- Floating arrows for quote navigation -->
+  <div id="quote-arrows" style="display:none;position:fixed;bottom:20px;right:20px;z-index:1000;gap:12px;">
+    <a href="#" id="arrow-up" class="quote-arrow up" style="width:48px;height:48px;border-radius:50%;background:rgba(31,78,121,0.8);color:#fff;font-size:24px;text-align:center;line-height:48px;text-decoration:none;box-shadow:0 2px 5px rgba(0,0,0,.3);opacity:0;transform:translateY(20px);transition:opacity .3s,transform .3s;">↑</a>
+    <a href="#" id="arrow-down" class="quote-arrow down" style="width:48px;height:48px;border-radius:50%;background:rgba(31,78,121,0.8);color:#fff;font-size:24px;text-align:center;line-height:48px;text-decoration:none;box-shadow:0 2px 5px rgba(0,0,0,.3);opacity:0;transform:translateY(20px);transition:opacity .3s,transform .3s;">↓</a>
+  </div>
+  
+  <style>
+    .quote-arrow.visible { opacity: 1; transform: translateY(0); }
+    .quote-arrow { opacity: 0; transform: translateY(20px); transition: opacity .3s, transform .3s; }
+    @media (prefers-reduced-motion: reduce) { .quote-arrow { transition: none; } }
+  </style>
+<!-- Fin flottantes arrows -->
+  <script>
+    // Float arrows for quote navigation
+    (function() {
+      const upArrow = document.getElementById("arrow-up");
+      const downArrow = document.getElementById("arrow-down");
+      const quoteSection = document.querySelector(".res.show");
+      
+      if (!quoteSection) { return; }
+      
+      // Check if quote is long enough to show arrows
+      const isLong = quoteSection.scrollHeight > window.innerHeight * 1.5;
+      
+      if (!isLong) { return; }
+      
+      // Show arrows
+      upArrow.classList.add("visible");
+      downArrow.classList.add("visible");
+      
+      // Hide up arrow when at top
+      window.addEventListener("scroll", function() {
+        if (window.pageYOffset > 100) {
+          upArrow.classList.add("visible");
+        } else {
+          upArrow.classList.remove("visible");
+        }
+        // Hide down arrow when near bottom
+        const nearBottom = window.pageYOffset + window.innerHeight >= document.body.scrollHeight - 100;
+        downArrow.classList.toggle("visible", !nearBottom);
+      });
+      
+      // Smooth scroll on click
+      upArrow.addEventListener("click", function(e) {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      downArrow.addEventListener("click", function(e) {
+        e.preventDefault();
+        window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+      });
+    })();
+  </script>
+
+</body></html>");
     w.document.close(); setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 500);
   });
 })();
@@ -2109,7 +2164,22 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, code: r.status, d: d || {} }; }); })
       .then(function (x) {
         if (!x.ok) {
-          var e1 = new Error(x.code === 429 ? (x.d.erreur || "Limite du jour atteinte (20 messages par jour). Revenez demain.") : x.code >= 500 || x.code === 404 ? "Le service de l'assistant est indisponible pour le moment. Réessayez dans quelques minutes." : (x.d.erreur || "L'assistant ne répond pas pour le moment. Réessayez."));
+          var typeErreur = x.d.type;
+          var msgErreur;
+          switch (typeErreur) {
+            case "no_key":
+              msgErreur = "Clé API DeepSeek manquante - l'assistant n'est pas configuré.";
+              break;
+            case "rate_limit":
+              msgErreur = "Vous avez atteint la limite de 20 messages par jour. Revenez demain.";
+              break;
+            case "server_error":
+              msgErreur = "Le service IA est temporairement indisponible. Réessayez dans quelques minutes.";
+              break;
+            default:
+              msgErreur = "Une erreur inattendue est survenue. Réessayez.";
+          }
+          var e1 = new Error(msgErreur);
           e1.serveur = true; throw e1;
         }
         var rep = String(x.d.reponse || "").trim() || "Je n'ai pas compris, pouvez-vous reformuler ?";
@@ -2134,8 +2204,32 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
         var vide = log.querySelectorAll(".as-w"), k;
         for (k = 0; k < vide.length; k++) { vide[k].remove(); }
         if (hist.length === nbAvant) { hist.pop(); txt.value = t; }
-        msg.textContent = er && er.serveur && er.message ? er.message : "Problème de réseau : l'assistant n'a pas pu être joint. Vérifiez votre connexion internet puis réessayez (votre message est conservé).";
-      })
+        // Afficher message d'erreur selon le type
+        var msgErreur;
+        if (er && er.serveur && er.message) {
+          msgErreur = er.message;
+        } else {
+          msgErreur = "Problème de réseau : l'assistant n'a pas pu être joint. Vérifiez votre connexion internet puis réessayez (votre message est conservé).";
+        }
+        msg.textContent = msgErreur;
+        // Bouton de réessai
+        var btnRetry = document.createElement("button");
+        btnRetry.style.cssText = "margin-top:8px;width:100%;padding:8px;font-size:14px;background:#e0e0e0;color:#000;border:1px solid #b0b0b0;border-radius:6px;";
+        btnRetry.textContent = "Réessayer";
+        btnRetry.className = "retry-btn";
+        msg.parentNode.style.marginTop = "8px";
+        msg.parentNode.appendChild(btnRetry);
+        btnRetry.addEventListener("click", function() {
+          occupe = false;
+          send.disabled = false;
+          var vide2 = log.querySelectorAll(".as-w");
+          for (k = 0; k < vide2.length; k++) { vide2[k].remove(); }
+          if (hist.length === nbAvant) { hist.pop(); txt.value = t; }
+          msg.textContent = "";
+          var rb = document.querySelector(".retry-btn");
+          if (rb) rb.remove();
+          txt.focus();
+        });
       .then(function () { occupe = false; send.disabled = false; });
   }
   function reseau() { if (navigator.onLine === false) { msg.textContent = "📵 Vous êtes hors ligne : l'assistant a besoin d'internet."; } else if (msg.textContent.indexOf("hors ligne") !== -1) { msg.textContent = ""; } }

@@ -70,7 +70,7 @@ module.exports = async (req, res) => {
 
   const cleApi = process.env.DEEPSEEK_API_KEY;
   if (!cleApi) {
-    return res.status(500).json({ erreur: "Assistant non configuré." });
+    return res.status(500).json({ erreur: "Assistant non configuré.", type: "no_key" });
   }
 
   let corps = req.body;
@@ -88,7 +88,7 @@ module.exports = async (req, res) => {
   const cle = cleDuJour(adresse(req));
   const c = compteurs.get(cle) || { msg: 0 };
   if (c.msg >= LIMITE_MESSAGES_JOUR) {
-    return res.status(429).json({ erreur: "Limite de messages atteinte pour aujourd'hui. Revenez demain." });
+    return res.status(429).json({ erreur: "Limite de messages atteinte pour aujourd'hui. Revenez demain.", type: "rate_limit" });
   }
 
   // Historique nettoyé (texte seulement)
@@ -197,7 +197,7 @@ module.exports = async (req, res) => {
 
     if (!r.ok) {
       console.error("DeepSeek erreur", r.status, await r.text());
-      return res.status(502).json({ erreur: "L'assistant est indisponible pour le moment." });
+      return res.status(502).json({ erreur: "L'assistant est indisponible pour le moment.", type: "server_error" });
     }
 
     const data = await r.json();
@@ -240,6 +240,6 @@ module.exports = async (req, res) => {
     });
   } catch (e) {
     console.error("Erreur assistant", e && e.message);
-    return res.status(500).json({ erreur: "Erreur inattendue. Réessayez dans un instant." });
+    return res.status(500).json({ erreur: "Erreur inattendue. Réessayez dans un instant.", type: "unknown" });
   }
 };
