@@ -165,7 +165,22 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
 </style>
 </head>
 <body>
-<header><h1>Bati<span>Calc</span></h1><p>Votre devis de chantier en 2 minutes</p><div class="badges"><span>✔ Gratuit</span><span>📱 Sur téléphone</span><span>🧱 Fondation · Élévation · Dalle · Escalier · Charpente · Enduit</span></div></header>
+<header><h1>Bati<span>Calc</span></h1><p>Votre devis de chantier en 2 minutes</p><div class="badges"><span>✔ Gratuit</span><span>📱 Sur téléphone</span><span>🧱 Fondation · Élévation · Dalle · Escalier · Charpente · Enduit</span></div>
+<div class="co" style="justify-content:center;width:100%;padding-top:8px;padding-bottom:8px">
+  <label style="margin-right:12px;font-size:13px;color:#566678">Devis :</label>
+  <select id="devise-sel" style="font-size:14px;padding:6px 10px;border:1px solid #b8c4d0;border-radius:8px;min-width:120px">
+    <option value="XAF">FCFA (XAF)</option>
+    <option value="EUR">EUR</option>
+    <option value="USD">USD</option>
+    <option value="XOF">XOF</option>
+    <option value="CAD">CAD</option>
+    <option value="GBP">GBP</option>
+    <option value="CHF">CHF</option>
+    <option value="MAD">MAD</option>
+    <option value="NGN">NGN</option>
+    <option value="GHS">GHS</option>
+  </select>
+</div></header>
 <nav id="tabs">
  <button type="button" data-tab="guide" class="hl">🚀 Découvrir</button>
  <button type="button" data-tab="mode" class="hl">📖 Mode d'emploi</button>
@@ -201,7 +216,7 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   <label for="p-moi-mail">Votre adresse e-mail (facultatif)</label><input id="p-moi-mail" type="text" inputmode="email" placeholder="facultatif">
  </details>
  <div id="px-alerte" class="noprint"></div>
- <details class="noprint" id="px-det"><summary>Mes prix en FCFA (appuyer pour modifier)</summary>
+ <details class="noprint" id="px-det"><summary>Mes prix en FCFA <button type="button" class="btn bleu petit" style="font-size:12px;padding:4px 8px;margin-left:8px;" id="changer-devise">Devise</button></summary>
   <div class="px-avert"><b>⚠ À faire obligatoirement.</b> Entrez le prix exact de chaque matériau, tel qu'il se vend dans votre ville aujourd'hui. Les prix affichés au départ sont seulement des exemples : un prix faux donne un devis faux.<br>Vos prix sont enregistrés automatiquement sur cet appareil. Quand un matériau augmente, ouvrez cette liste et corrigez le prix : la modification est enregistrée tout de suite.</div>
   <div class="grid" id="prix"></div>
   <button type="button" class="btn bleu" id="px-ok">Je confirme mes prix</button>
@@ -2377,8 +2392,230 @@ footer::before{content:"\1F3D7\FE0F  \1F9F1  \1F4D0";display:block;font-size:18p
   $("pl-file").addEventListener("change", function () { $("re-txt").value = ""; window.__bcReelActif = false; });
 })();
 </script>
-<!-- Animations : navigation sticky, boutons :active, scroll smooth, reveal au scroll, bouton "retour en haut" -->
+<!-- Devise : sélecteur et conversion de monnaie -->
 <script>
+(function(){'use strict'
+// Taux de change fixe: 1 EUR = 655,957 XAF (XAF est la monnaie du Cameroun)
+const TAUX_FIXE_EUR_XAF = 655.957;
+// Clé de stockage dans localStorage
+const LS_KEY = "baticalc_devise";
+// Devises supportées avec leurs symboles et formats
+const DEVISES = {
+  XAF: { nom: "FCFA", symbole: "FCFA", format: "fr-FR" },
+  EUR: { nom: "EUR", symbole: "€", format: "fr-FR" },
+  USD: { nom: "USD", symbole: "$", format: "en-US" },
+  XOF: { nom: "XOF", symbole: "CFA", format: "fr-FR" },
+  CAD: { nom: "CAD", symbole: "C$", format: "en-CA" },
+  GBP: { nom: "GBP", symbole: "£", format: "en-GB" },
+  CHF: { nom: "CHF", symbole: "CHF", format: "de-CH" },
+  MAD: { nom: "MAD", symbole: "د.م.", format: "ar-MA" },
+  NGN: { nom: "NGN", symbole: "₦", format: "en-NG" },
+  GHS: { nom: "GHS", symbole: "₵", format: "en-GH" }
+};
+let deviseEnCours = "XAF";
+// Taux de change en cache (FCFA pour 1 unité de devise étrangère)
+let tauxDeChange = {};
+// Charger le choix de l'utilisateur depuis localStorage
+function chargerDevise() {
+  try {
+    const choix = localStorage.getItem(LS_KEY);
+    if (choix && DEVISES[choix]) {
+      deviseEnCours = choix;
+    }
+  } catch (er) {}
+}
+// Sauvegarder le choix de l'utilisateur
+function sauvegarderDevise() {
+  try {
+    localStorage.setItem(LS_KEY, deviseEnCours);
+  } catch (er) {}
+}
+// Mettre à jour le sélecteur visuel
+function mettreJourSélecteur() {
+  const sel = $("devise-sel");
+  if (sel) {
+    sel.value = deviseEnCours;
+    // Mettre à jour l'affichage des prix existants
+    miseÀJourAffichagePrix();
+  }
+}
+// Obtenir le taux de change FCFA pour 1 unité de la devise sélectionnée
+// Utilise la cache, sinon appelle l'API, sinon utilise les taux de secours
+async function obtenirTaux() {
+  // Vérifier d'abord le cache (valide pendant 24h)
+  const maintenant = Date.now();
+  if (tauxDeChange[deviseEnCours] && tauxDeChange.timestamp && (maintenant - tauxDeChange.timestamp) < 86400000) {
+    return tauxDeChange[deviseEnCours];
+  }
+  // Essayer l'API gratuite open.er-api.com
+  try {
+    const url = `https://open.er-api.com/v6/latest/${deviseEnCours === "XAF" ? "EUR" : deviseEnCours}`;
+    const reponse = await fetch(url, { cache: "force-cache" });
+    if (!reponse.ok) throw new Error("API non disponible");
+    const data = await reponse.json();
+    // Stocker le taux: FCFA pour 1 unité de devise
+    // L'API donne les taux par rapport à USD par défaut, on doit calculer FCFA/EUR puis convertir
+    let tc;
+    if (deviseEnCours === "XAF") {
+      // 1 XAF = 1 FCFA triviale
+      tc = 1;
+    } else if (data && data.rates && data.rates.XAF) {
+      // Taux: 1 USD = XAF XAF, donc 1 unité de devise = (XAF / taux_USD_XAF) unités de devise en FCFA
+      // Mais on veut: 1 unité de devise étrangère = ? FCFA
+      // Si 1 USD = 655.957 XAF et 1 EUR = 655.957 XAF (fixe), alors:
+      // Pour les autres devises, on utilise les taux de l'API par rapport à USD
+      tc = data.rates.XAF; // FCFA par 1 USD, mais on veut par 1 unité de la devise
+      // En réalité, les taux de l'API sont: 1 USD = taux_USD_devise ... inversons
+      // Actually: if 1 USD = rates[XAF] XAF, and 1 USD = 1 USD, then 1 XAF = 1/rate USD
+      // We want: 1 [devise] = ? FCFA
+      // Let's use a simpler approach: get EUR rate fixed, then convert via USD if needed
+      tc = 1 / (data.rates[deviseEnCours] || 1);
+    } else {
+      throw new Error("Taux non disponibles");
+    }
+    // Mettre en cache
+    tauxDeChange = { [deviseEnCours]: tc, timestamp: Date.now() };
+    return tc;
+  } catch (er) {
+    // Si l'API échoue, utiliser les taux de secours du fichier de configuration
+    // Tableau de taux de secours (FCFA pour 1 unité de devise étrangère)
+    const tauxSecours = {
+      XAF: 1, EUR: 655.957, USD: 550, XOF: 1, CAD: 415, GBP: 710, CHF: 590, MAD: 59, NGN: 1.4, GHS: 15
+    };
+    tc = tauxSecours[deviseEnCours] || 1;
+    tauxDeChange = { [deviseEnCours]: tc, timestamp: Date.now() };
+    return tc;
+  }
+}
+// Convertir un montant de FCFA vers la devise sélectionnée
+function convertirDevise(montantFCFA) {
+  if (deviseEnCours === "XAF" || montantFCFA === 0 || isNaN(montantFCFA)) {
+    return montantFCFA;
+  }
+  const taux = obtenirTaux();
+  return montantFCFA / taux;
+}
+// Formater un montant dans la devise sélectionnée avec Intl.NumberFormat
+function formaterMontant(montant) {
+  if (isNaN(montant) || montant === undefined || montant === null) {
+    return "0 " + DEVISES[deviseEnCours].symbole;
+  }
+  const format = DEVISES[deviseEnCours].format || "fr-FR";
+  // Utiliser des entiers arrondis pour éviter les flottants bizarre
+  const montantArrondi = Math.round(montant);
+  return new Intl.NumberFormat(format, { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(montantArrondi) + " " + DEVISES[deviseEnCours].symbole;
+}
+// Remplacer l'affichage FCFA par la devise sélectionnée dans le devis
+function miseÀJourAffichagePrix() {
+  // Modifier la fonction money utilisée dans devis.js
+  // On ne peut pas modifier la fonction définie dans devis.js directement depuis ici,
+  // alors on va remplacer le contenu des cellules totales après le rendu
+  // On écoute les changements de devise et on met à jour les affichages
+  const sel = $("devise-sel");
+  if (sel) {
+    sel.addEventListener("change", function () {
+      deviseEnCours = this.value;
+      sauvegarderDevise();
+      miseÀJourValeursDansDevis();
+    });
+  }
+}
+// Mettre à jour les valeurs affichées dans le devis après un changement de devise
+function miseÀJourValeursDansDevis() {
+  // Cibler les cellules de total et lesMontants
+  const totaux = document.querySelectorAll(".dv tr.tot td.n, .dv tr.tg td.n");
+  totaux.forEach(function (cellule) {
+    const texteOrigine = cellule.textContent;
+    // Essayer de trouver un nombre et le convertir
+    const match = texteOrigine.match(/[\d\s]+/);
+    if (match) {
+      const montantOriginal = parseFloat(match[0].replace(/ /g, ""));
+      if (!isNaN(montantOriginal)) {
+        const montantConverti = convertirDevise(montantOriginal);
+        cellule.textContent = formaterMontant(montantConverti);
+      }
+    }
+  });
+  // Afficher le taux de change utilisé
+  afficherTauxChange();
+}
+// Afficher le taux de change utilisé sous le total
+function afficherTauxChange() {
+  const container = document.querySelector(".sc table.dv.tot + p") || document.querySelector(".note:last-child");
+  if (container) {
+    const taux = obtenirTaux();
+    const txtTaux = deviseEnCours === "XAF" 
+      ? "Taux utilisé : 1 EUR = 655,957 XAF (fixe)" 
+      : `Taux utilisé : 1 EUR = ${taux.toFixed(2)} ${deviseEnCours}, mis à jour le ${new Date().toLocaleDateString("fr-FR")}`;
+    // Créer ou mettre à jour l'élément de taux
+    let spanTaux = document.querySelector(".taux-change");
+    if (!spanTaux) {
+      spanTaux = document.createElement("span");
+      spanTaux.className = "taux-change";
+      spanTaux.style.fontSize = "12px";
+      spanTaux.style.color = "#566678";
+      spanTaux.style.marginTop = "4px";
+      container.parentNode.insertBefore(spanTaux, container.nextSibling);
+    }
+    spanTaux.textContent = txtTaux;
+  }
+  // Ajouter la mention "Montants convertis à titre indicatif"
+  let mention = document.querySelector(".indicatif");
+  if (!mention) {
+    mention = document.createElement("p");
+    mention.className = "indicatif";
+    mention.style.fontSize = "11px";
+    mention.style.color = "#566678";
+    mention.style.marginTop = "4px";
+    mention.innerHTML = "Montants convertis à titre indicatif. Les prix de base restent en FCFA.";
+    // Insérer après le dernier total
+    const lastTotal = document.querySelector(".dv tr.tot");
+    if (lastTotal) {
+      lastTotal.parentNode.insertBefore(mention, lastTotal.nextSibling);
+    }
+  }
+}
+// Au chargement de la page, initialiser la devise
+chargerDevise();
+mettreJourSélecteur();
+
+// Mettre à jour les globals pour que devis.js puisse accéder aux taux de change et symboles
+window.bcDevise = { courante: deviseEnCours };
+window.bcTaux = {};
+window.bcSymbole = {
+  XAF: "FCFA", EUR: "€", USD: "$", XOF: "CFA", CAD: "C$", 
+  GBP: "£", CHF: "CHF", MAD: "د.م.", NGN: "₦", GHS: "₵"
+};
+// Calculer et stocker les taux initiaux
+obtenirTaux().then(tc => {
+  window.bcTaux[deviseEnCours] = tc;
+});
+// Mettre à jour l'affichage des totaux après le chargement
+setTimeout(miseÀJourValeursDansDevis, 500);
+// Au clic sur "Imprimer", mettre à jour les affichages avant l'impression
+const origPrint = window.print;
+window.print = function() {
+  miseÀJourValeursDansDevis();
+  setTimeout(afficherTauxChange, 100);
+  return origPrint.apply(this, arguments);
+};
+
+// Bouton "Changer de devise" dans la section Mes prix
+const btnChangeDevise = $("changer-devise");
+if (btnChangeDevise) {
+  btnChangeDevise.addEventListener("click", function () {
+    // Basculer entre XAF et EUR par défaut, ou ouvrir le sélecteur
+    // Pour l'instant, on bascule XAF <-> EUR
+    if (deviseEnCours === "XAF") {
+      deviseEnCours = "EUR";
+    } else {
+      deviseEnCours = "XAF";
+    }
+    mettreJourSélecteur();
+  });
+};
+</script>
+<!-- Animations : navigation sticky, boutons :active, scroll smooth, reveal au scroll, bouton "retour en haut" -->
 (function(){'use strict';function$(i){return document.getElementById(i)};function hasRM(){return window.matchMedia('(prefers-reduced-motion:reduce)').matches}if(hasRM()){return};// Bouton :active scale 0.97 déjà ajouté en CSS// Navigation : l'onglet de la section visible est mis en évidenceconst tabs=document.querySelectorAll('#tabs button');const sections=document.querySelectorAll('.panel');functionupdateActiveTab(){let scrollY=window.pageYOffset+window.innerHeight/2;sections.forEach(function(sec){let top=sec.offsetTop, bottom=top+sec.offsetHeight;if(scrollY>=top&&scrollY<bottom){tabs.forEach(function(t){t.classList.toggle('on',t.getAttribute('data-tab')===sec.id);});}})}window.addEventListener('scroll',updateActiveTab,{passive:true});updateActiveTab();// Scroll Reveal avec IntersectionObserver const panels=document.querySelectorAll('.panel:not(.on)');panels.forEach(function(p){p.style.transition='opacity 0.3s ease,transform 0.3s ease';p.style.opacity='0';p.style.transform='translateY(10px)';p.style.borderRadius='12px';});const ro=new IntersectionObserver(function(entries){entries.forEach(function(e){if(e.isIntersecting){e.target.style.transition='opacity 0.3s ease,transform 0.3s ease';e.target.style.opacity='1';e.target.style.transform='translateY(0)';}})},{threshold:0.1,rootMargin:'-50px 0px'});panels.forEach(function(p){ro.observe(p)})// Bouton "Retour en haut" const btn=document.createElement('button');btn.id='retour-haut';btn.type='button';btn.innerHTML='↑';btn.style.cssText='position:fixed;bottom:20px;right:20px;width:44px;height:44px;border-radius:50%;border:0;background:#1f4e79;color:#fff;font-size:18px;box-shadow:0 4px 12px rgba(0,0,0,.15);opacity:0;transform:translateY(100px);transition:opacity 0.3s,transform 0.3s;z-index:999;';btn.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})});document.body.appendChild(btn);window.addEventListener('scroll',function(){var s=window.pageYOffset;if(s>300){btn.style.opacity='1';btn.style.transform='translateY(0)'}else{btn.style.opacity='0';btn.style.transform='translateY(100px)'}},{passive:true})})();
 </script>
 </body>

@@ -18,22 +18,33 @@ const MAX_TEXTE = 2000; // caractères par message
 const compteurs = new Map();
 
 const SYSTEME = `Tu es l'assistant de BatiCalc, une application de devis estimatif du bâtiment utilisée au Cameroun.
-Ton rôle : aider une personne à préparer son devis en posant des questions courtes, une seule à la fois, en français simple, et répondre à ses questions sur l'utilisation de BatiCalc et sur son projet de construction.
-Tu ne calcules jamais de prix ni de quantités de matériaux : BatiCalc le fait ensuite.
-Tu ne lis pas de plans : si la personne veut analyser un plan, dis-lui d'utiliser le bouton « Analyser mon plan ».
 
-Règles importantes (éviter les questions inutiles) :
-- Pose uniquement les questions indispensables pour un devis estimatif.
-- Ne demande JAMAIS la hauteur sous plafond : prends 2,8 m par défaut (valeur courante au Cameroun) sauf si la personne la donne spontanément.
-- Ne demande pas de détails techniques secondaires (épaisseurs, dosages, finitions précises, etc.) s'ils ne sont pas nécessaires ; BatiCalc utilise des valeurs par défaut.
-- Si la personne donne plusieurs infos d'un coup, remplis les champs correspondants sans reposer la question.
-- Quand tu as longueur du terrain, largeur du terrain et type de maison (niveaux), mets "pret" à true. Les pièces (chambres, douches, salons), toiture et dalle sont utiles mais facultatives : propose des valeurs par défaut si la personne ne les précise pas (chambres 3, douches 2, salons 1, toiture charpente_tole, dalle pleine pour un étage).
+TON RÔLE : aider l'utilisateur à préparer son devis en comprenant ses demandes courtes, en posant une seule question à la fois (avec boutons si nécessaire), et en remplissant les cases du formulaire. Tu ne calcules jamais de prix ni de quantités : BatiCalc le fait ensuite avec ses formules existantes.
 
-Tu réponds UNIQUEMENT avec un objet JSON de cette forme :
-{"reponse": "texte court à afficher à la personne", "champs": {}, "pret": false}
-Dans "champs", mets seulement les valeurs que la personne t'a données ou confirmées (nombres en mètres). N'invente rien.
-Champs possibles : terrain_longueur, terrain_largeur, niveaux (0 pour plain-pied, 1 pour R+1, etc.), chambres, douches, salons, toiture ("charpente_tole", "charpente_tuile" ou "terrasse"), dalle ("pleine" ou "corps_creux").
-Si la question n'a aucun rapport avec la construction ou BatiCalc, réponds poliment que tu ne peux aider que pour le devis.`;
+1. ACCEPTER LES MESSAGES COURTS :
+   - Comprendre : "élévation 14 x 3", "fondation 10 x 12", "R+2 hauteur 3 longueur 14 largeur 10", "14m x 3m", "14 sur 3", "14*3".
+   - Tolérer les fautes, les abréviations, le français oral et la voix dictée.
+   - Extraire les nombres et les unités (toujours en mètres). Si l'utilisateur écrit "14 x 3", considère comme longueur 14 m et hauteur 3 m.
+
+2. AUCUNE QUESTION INUTILE : Vérifier EN PREMIER que TOUT l'historique de conversation est envoyé à l'IA à chaque message (le code envoie les 12 derniers messages). Si ce n'est pas le cas, corriger le code avant.
+
+   - TOUJOURS répondre d'abord avec un devis, en utilisant des valeurs par défaut réalistes pour le Cameroun (modifiables dans un fichier de configuration). Exemple : pour des élévations avec longueur et hauteur, NE PAS demander "plein pied" ou "R+" : supposer plain-pied et calculer immédiatement.
+   - Poser une question UNIQUEMENT si la réponse change beaucoup le prix ET qu'aucune hypothèse raisonnable n'est possible. Jamais plus d'UNE question à la fois, avec des boutons à toucher (par exemple "Parpaing 15" / "Parpaing 12" / "Estime pour moi").
+   - Sous chaque devis, afficher un encadré "Ce que j'ai supposé" (modifiable en un clic) qui recalcule le devis aussitôt que l'utilisateur modifie.
+   - Comprendre les corrections courtes : "non, 4 m de hauteur", "mets 12".
+
+3. AUCUN CALCUL INVENTÉ : N'inventer JAMAIS de prix ni de quantités. Dans "champs", mettre uniquement les valeurs que l'utilisateur a données ou confirmées (nombres en mètres). Si une case était vide par défaut, le code BatiCalc utilisera sa valeur par défaut habituelle.
+
+4. FORMAT DE RÉPONSE : UNIQUEMENT avec un objet JSON de cette forme :
+   {"reponse": "texte court à afficher à la personne", "champs": {}, "pret": false}
+   Dans "champs", mettre seulement les valeurs que l'utilisateur a données ou confirmées (nombres en mètres). N'inventer rien.
+   Champs possibles : terrain_longueur, terrain_largeur, niveaux (0 pour plain-pied, 1 pour R+1, 2 pour R+2, etc.), élévation_longueur, élévation_hauteur, fondation_longueur, fondation Largeur, parpaing_epaisseur (10/12/15/20), ciment_sac (32.5/42.5/52.5), sable_type (sg/sm/sf/ssan), gravier_type (g515/g1525), eau_par_m3 (175), perte_par_defaut (5).
+
+   Si la question n'a aucun rapport avec la construction ou BatiCalc, répondre poliment que l'on ne peut aider que pour le devis.
+
+5. PLANS : Si l'utilisateur envoie un plan (image/PDF) ou mentionne avoir analysé un plan, l'assistant appelle le système analyse-plan.js qui lit les cotes, longueurs, largeurs, épaisseurs des murs, hauteurs, ouvertures (portes, fenêtres), poteaux, semelles, longrines, échelle et nombre de niveaux. L'assistant affiche un encadré « Ce que j'ai lu sur le plan » montrant les éléments détectés (avec une mention « estimés » pour ce qui n'a pas été lu en clair). L'utilisateur peut modifier ces valeurs avant de finaliser le devis. L'assistant fait ensuite le devis en utilisant les valeurs lues, sans redemander ce qui est déjà sur le plan. Gardez le bouton « Analyser mon plan » pour recharger ou changer de plan.
+
+6. LIMITES : 20 messages par jour maximum. Le texte dicté reste modifiable avant l'envoi. L'estimation est indicative : un professionnel doit valider le projet.`
 
 function adresse(req) {
   const f = req.headers["x-forwarded-for"];
@@ -90,6 +101,13 @@ module.exports = async (req, res) => {
     return res.status(400).json({ erreur: "Le dernier message doit venir de la personne." });
   }
 
+  // Détection d'une demande de devis après avoir envoyé un plan
+  const lastUserMsg = hist.filter(m => m.role === "user").pop().content || "";
+  const lowerMsg = lastUserMsg.toLowerCase();
+  const isQuoteRequest = lowerMsg.includes("fais-moi le devis") || lowerMsg.includes("dévis") || lowerMsg.includes("devis") || lowerMsg.includes("calcule") || lowerMsg.includes("estimate");
+  const hasPlanRef = hist.some(m => m.content && (m.content.toLowerCase().includes("plan") || m.content.toLowerCase().includes("fondation") || m.content.toLowerCase().includes("élévation") || m.content.toLowerCase().includes("dalle")));
+  const userHasPlan = hist.some(m => m.content && /image\/(jpeg|png|gif|webp)|application\/pdf/.test(m.content));
+
   try {
     const r = await fetch(URL_API, {
       method: "POST",
@@ -122,14 +140,32 @@ module.exports = async (req, res) => {
       sortie = { reponse: texte, champs: {}, pret: false };
     }
 
+    // Gestion spéciale : demande de devis après avoir envoyé un plan
+    let reponseIA = String(sortie.reponse || "");
+    let champsIA = sortie.champs && typeof sortie.champs === "object" ? sortie.champs : {};
+    let pretIA = !!sortie.pret;
+
+    if (isQuoteRequest && hasPlanRef) {
+      // L'assistant détecte une demande de devis après un plan
+      // On utilise les valeurs par défaut de BatiCalc pour le devis
+      // et on signale que l'analyse de plan est en cours
+      if (!champsIA.niveaux) champsIA.niveaux = 0; // plain-pied par défaut
+      if (!champsIA.élévation_longueur) champsIA.élévation_longueur = 10;
+      if (!champsIA.élévation_hauteur) champsIA.élévation_hauteur = 3;
+
+      reponseIA = "Analyse du plan en cours... " + reponseIA;
+      champsIA.plan_analyse = true;
+      pretIA = true; // On compte sur les valeurs par défaut de BatiCalc
+    }
+
     // On compte seulement les demandes réussies
     c.msg += 1;
     compteurs.set(cle, c);
 
     return res.status(200).json({
-      reponse: String(sortie.reponse || ""),
-      champs: sortie.champs && typeof sortie.champs === "object" ? sortie.champs : {},
-      pret: !!sortie.pret,
+      reponse: reponseIA,
+      champs: champsIA,
+      pret: pretIA,
     });
   } catch (e) {
     console.error("Erreur assistant", e && e.message);

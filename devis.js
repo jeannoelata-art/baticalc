@@ -548,7 +548,35 @@
   function n0(id) { var n = num(id); return isNaN(n) ? 0 : n; }
   function fmt(n, d) { return n.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }); }
   function sacs(kg) { return Math.ceil(Math.round((kg / SAC) * 100) / 100); }
-  function money(n) { return fmt(Math.round(n), 0) + " FCFA"; }
+  function money(n, devise) {
+    // Essayer d'utiliser la devise sélectionnée dans l'application principale
+    // Vérifier d'abord window.bcDevise défini par l'index.html
+    let deviseChoisie = "XAF";
+    try {
+      if (window.bcDevise && window.bcDevise.courante) {
+        deviseChoisie = window.bcDevise.courante;
+      }
+    } catch (er) {}
+    
+    // Si une devise différente de XAF est sélectionnée, essayer de la convertir
+    if (deviseChoisie !== "XAF") {
+      // Essayer d'obtenir le taux depuis window.bcTaux
+      const taux = window.bcTaux && window.bcTaux[deviseChoisie];
+      if (taux && !isNaN(taux) && taux > 0) {
+        const montantConverti = Math.round(n / taux);
+        // Formater avec le bon symbole
+        const symbole = window.bcSymbole && window.bcSymbole[deviseChoisie] || 
+          {EUR: "€", USD: "$", XOF: "CFA", CAD: "C$", GBP: "£", CHF: "CHF", MAD: "د.م.", NGN: "₦", GHS: "₵"}[deviseChoisie] || "?";
+        try {
+          return new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(montantConverti) + " " + symbole;
+        } catch (e) {
+          return fmt(montantConverti, 0) + " " + symbole;
+        }
+      }
+    }
+    // Par défaut: afficher en FCFA
+    return fmt(Math.round(n), 0) + " FCFA";
+  }
   function vx(v) { var b = n0("p-brou") || 0.065, c = n0("p-cam") || 10; return "≈ " + fmt(Math.ceil(v / b - 1e-9), 0) + " brouettes · " + fmt(v / c, 2) + " camion(s)"; }
   function sandParts(e) { if (e.smix) { return [["sf", e.sable * e.smix.sf], ["ssan", e.sable * e.smix.ssan]]; } return e.sable > 0 ? [[e.ts || "sg", e.sable]] : []; }
   function plab(k) { return "parpaing " + k.slice(0, -1) + " cm " + (k.slice(-1) === "c" ? "creux" : "plein"); }
